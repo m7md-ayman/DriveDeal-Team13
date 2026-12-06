@@ -1,0 +1,37 @@
+@page "/Agent/Inquiries"
+@model DriveDeal_Team13.Pages.Agent.InquiriesModel
+@{ ViewData["Title"] = "Assigned Inquiries"; }
+<h1 class="h2">Assigned Inquiries</h1>
+<p class="text-secondary">Read assigned questions and send replies.</p>
+@if (TempData["Notice"] is string message) { <div class="alert alert-success">@message</div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-danger">@error</div> }
+@if (Model.DatabaseError != null) { <div class="alert alert-danger">@Model.DatabaseError</div> }
+<div asp-validation-summary="All" class="text-danger"></div>
+<form method="get" class="d-flex gap-2 align-items-end mb-3">
+    <div><label class="form-label">Status</label><select asp-for="Filter" class="form-select"><option>All</option><option>Assigned</option><option>Replied</option></select></div>
+    <button class="btn btn-outline-primary">Filter</button>
+</form>
+<div class="row g-3">
+    @foreach (var item in Model.Inquiries.Where(i => Model.Filter == "All" || i.Status == Model.Filter))
+    {
+        <div class="col-md-6">
+            <div class="card h-100"><div class="card-body">
+                <div class="d-flex justify-content-between"><h2 class="h5">@item.Sender</h2><span class="badge text-bg-light border">@item.Status</span></div>
+                <p class="small text-secondary">@item.Car · @item.Date.ToString("dd MMM yyyy")</p>
+                <p class="mb-3">@item.Message</p>
+                @if (item.Status == "Assigned")
+                {
+                    <form method="post" asp-page-handler="Reply">
+                        <input type="hidden" name="InquiryId" value="@item.Id" />
+                        <label class="form-label" for="reply-@item.Id">Your reply</label>
+                        <textarea id="reply-@item.Id" name="Reply" class="form-control mb-2" rows="3" maxlength="4000" required></textarea>
+                        <button class="btn btn-primary" type="submit">Send Reply</button>
+                    </form>
+                }
+                else { <div class="border rounded p-3 bg-light"><strong>Your reply:</strong><p class="mb-0">@item.Reply</p></div> }
+            </div></div>
+        </div>
+    }
+    @if (!Model.Inquiries.Any(i => Model.Filter == "All" || i.Status == Model.Filter))
+    { <div class="col-12 text-secondary">No inquiries to show.</div> }
+</div>

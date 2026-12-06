@@ -1,0 +1,54 @@
+@page "/Agent/Dashboard"
+@model DriveDeal_Team13.Pages.Agent.DashboardModel
+@{ ViewData["Title"] = "Sales Agent Dashboard"; }
+
+<h1 class="h2">Sales Agent Dashboard</h1>
+<p class="text-secondary mb-4">Your sales performance and pending tasks.</p>
+@if (Model.DatabaseError != null) { <div class="alert alert-danger">@Model.DatabaseError</div> }
+<div class="row g-3 mb-4">
+    <div class="col-md-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Number of sales</div><div class="fs-3 fw-semibold">@Model.SalesCount</div></div></div></div>
+    <div class="col-md-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Total sales value</div><div class="fs-3 fw-semibold">$@Model.SalesValue.ToString("N0")</div></div></div></div>
+    <div class="col-md-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Estimated commission</div><div class="fs-3 fw-semibold">$@Model.Commission.ToString("N0")</div></div></div></div>
+    <div class="col-md-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Pending tasks</div><div class="fs-3 fw-semibold">@Model.PendingTasks</div></div></div></div>
+</div>
+<div class="row g-3 mb-4">
+    <div class="col-lg-6"><div class="card h-100"><div class="card-header bg-white">Sales value per month</div><div class="card-body chart-frame"><canvas id="monthlySales"></canvas></div></div></div>
+    <div class="col-lg-6"><div class="card h-100"><div class="card-header bg-white">Sales by payment type</div><div class="card-body chart-frame"><canvas id="paymentTypes"></canvas></div></div></div>
+    <div class="col-lg-6"><div class="card h-100"><div class="card-header bg-white">Commission earned per month</div><div class="card-body chart-frame"><canvas id="commissionChart"></canvas></div></div></div>
+    <div class="col-lg-6"><div class="card h-100"><div class="card-header bg-white">Inquiries handled vs pending</div><div class="card-body chart-frame"><canvas id="inquiryChart"></canvas></div></div></div>
+</div>
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card h-100"><div class="card-header bg-white d-flex justify-content-between"><strong>Pending inquiries</strong><a asp-page="/Agent/Inquiries">View all</a></div>
+            <div class="table-responsive"><table class="table table-striped mb-0"><thead><tr><th>Customer</th><th>Question</th><th>Date</th></tr></thead><tbody>
+                @foreach (var i in Model.PendingInquiries) { <tr><td>@i.Sender</td><td>@i.Message</td><td>@i.Date.ToString("dd MMM")</td></tr> }
+                @if (Model.PendingInquiries.Count == 0) { <tr><td colspan="3" class="text-secondary">No pending inquiries.</td></tr> }
+            </tbody></table></div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card h-100"><div class="card-header bg-white d-flex justify-content-between"><strong>Today's test drives</strong><a asp-page="/Agent/TestDrives">View all</a></div>
+            <div class="table-responsive"><table class="table table-striped mb-0"><thead><tr><th>Time</th><th>Customer</th><th>Car</th><th>Status</th></tr></thead><tbody>
+                @foreach (var d in Model.TodayDrives) { <tr><td>@d.Time.ToString(@"hh\:mm")</td><td>@d.Customer</td><td>@d.Car</td><td>@d.Status</td></tr> }
+                @if (Model.TodayDrives.Count == 0) { <tr><td colspan="4" class="text-secondary">No test drives today.</td></tr> }
+            </tbody></table></div>
+        </div>
+    </div>
+</div>
+<script id="agentData" type="application/json">@Html.Raw(Model.ChartData)</script>
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script>
+        // Chart.js is the only JavaScript used in the Agent section.
+        const d = JSON.parse(document.getElementById('agentData').textContent);
+        function draw(id, type, labels, values, label) {
+            new Chart(document.getElementById(id), { type: type,
+                data: { labels: labels, datasets: [{ label: label, data: values, backgroundColor: '#536b85', borderColor: '#536b85', borderWidth: 2 }] },
+                options: { responsive: true, maintainAspectRatio: false } });
+        }
+        draw('monthlySales', 'line', d.labels, d.sales, 'Sales ($)');
+        draw('paymentTypes', 'doughnut', ['Cash', 'Installment'], [d.cash, d.installment], 'Sales');
+        draw('commissionChart', 'bar', d.labels, d.commissions, 'Commission ($)');
+        draw('inquiryChart', 'bar', ['Replied', 'Pending'], [d.replied, d.pending], 'Inquiries');
+    </script>
+}
