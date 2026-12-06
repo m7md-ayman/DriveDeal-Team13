@@ -1,52 +1,64 @@
-﻿<!DOCTYPE html>
+@{
+    var authPage = (ViewData["IsAuthPage"] as bool?) ?? false;
+    var displayName = ViewData["OwnerName"]?.ToString() ?? Context.Session.GetString("UserName") ?? "";
+    var accountRole = Context.Session.GetString("UserRole") ?? "Owner";
+    var initials = string.Concat(displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(part => part[0])).ToUpperInvariant();
+    var currentPath = Context.Request.Path.Value?.ToLowerInvariant() ?? "";
+}
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - DriveDeal_Team13</title>
-    <script type="importmap"></script>
+    <title>@ViewData["Title"] · DriveDeal</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/DriveDeal_Team13.styles.css" asp-append-version="true" />
 </head>
 <body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container">
-                <a class="navbar-brand" asp-area="" asp-page="/Index">DriveDeal_Team13</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-page="/Index">Home</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-page="/Privacy">Privacy</a>
-                        </li>
-                    </ul>
-                </div>
+@if (authPage)
+{
+    <main class="container-fluid min-vh-100 py-4 py-lg-5">@RenderBody()</main>
+}
+else
+{
+    <div class="app-shell">
+        <aside class="sidebar bg-dark text-light p-3 p-lg-4">
+            <a class="navbar-brand text-light fw-semibold mb-3" asp-page="@(accountRole == "Owner" ? "/Owner/Dashboard" : "/AccountWelcome")">DriveDeal <span class="d-block small text-secondary fw-normal">SHOWROOM OFFICE</span></a>
+            <div class="sidebar-user border-top border-bottom border-secondary py-3 mb-3">
+                <span class="avatar bg-secondary text-white">@initials</span>
+                <span class="min-w-0"><strong class="d-block text-truncate">@displayName</strong><small class="text-secondary">@accountRole.Replace('_', ' ')</small></span>
             </div>
-        </nav>
-    </header>
-    <div class="container">
-        <main role="main" class="pb-3">
-            @RenderBody()
-        </main>
-    </div>
-
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - DriveDeal_Team13 - <a asp-area="" asp-page="/Privacy">Privacy</a>
+            <span class="small text-uppercase text-secondary fw-semibold mb-2">@(accountRole == "Owner" ? "Owner workspace" : "Account")</span>
+            <nav class="owner-nav nav flex-column" aria-label="@(accountRole == "Owner" ? "Owner workspace" : "Account")">
+                @if (accountRole == "Owner")
+                {
+                <a class="nav-link @(currentPath.Contains("dashboard") ? "active" : "")" asp-page="/Owner/Dashboard">Overview</a>
+                <a class="nav-link @(currentPath.Contains("admins") ? "active" : "")" asp-page="/Owner/Admins">Administrators</a>
+                <a class="nav-link @(currentPath.Contains("salesagents") ? "active" : "")" asp-page="/Owner/SalesAgents">Sales agents</a>
+                <a class="nav-link @(currentPath.Contains("records") ? "active" : "")" asp-page="/Owner/Records" asp-route-entity="Customers">Database records</a>
+                <a class="nav-link @(currentPath.Contains("salesrevenue") ? "active" : "")" asp-page="/Owner/SalesRevenue">Sales &amp; revenue</a>
+                <a class="nav-link @(currentPath.Contains("profile") ? "active" : "")" asp-page="/Owner/Profile">Profile</a>
+                }
+                else
+                {
+                    <a class="nav-link active" asp-page="/AccountWelcome">Account</a>
+                }
+            </nav>
+            <div class="sidebar-bottom mt-auto pt-3">
+                <p class="small text-secondary mb-2">Figures are read from the Test database.</p>
+                <a class="nav-link text-light px-0" asp-page="/Logout">Log out</a>
+            </div>
+        </aside>
+        <div class="main-column min-vh-100">
+            <header class="navbar bg-white border-bottom px-3 px-lg-4">
+                <span class="navbar-text text-dark fw-medium">DriveDeal <span class="text-secondary">/</span> @ViewData["Title"]</span>
+                <span class="badge text-bg-light border">SQL Server · Test</span>
+            </header>
+            <main id="main-content" class="container-fluid p-3 p-lg-4" role="main">@RenderBody()</main>
+            <footer class="border-top bg-white text-secondary small px-3 px-lg-4 py-3 mt-auto">DriveDeal · @(accountRole == "Owner" ? "Owner workspace" : "Account") · SQL Server Test</footer>
         </div>
-    </footer>
-
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
-
-    @await RenderSectionAsync("Scripts", required: false)
+    </div>
+}
+@await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

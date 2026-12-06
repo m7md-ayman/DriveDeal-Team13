@@ -1,0 +1,4 @@
+@page "/AccountWelcome"
+@model DriveDeal_Team13.Pages.AccountWelcomeModel
+@{ ViewData["Title"] = "Account"; }
+<div class="row justify-content-center"><div class="col-md-8 col-lg-6"><div class="card"><div class="card-body p-4"><p class="text-uppercase small text-secondary">@Model.AccountRole.Replace('_', ' ') account</p><h1 class="h3">Welcome, @Model.AccountName.</h1>@if (Model.DatabaseError is not null) { <div class="alert alert-danger" role="alert">@Model.DatabaseError</div> }<p class="text-secondary">Your account details are saved in the Test database.</p><a class="btn btn-outline-primary" asp-page="/Logout">Log out</a></div></div></div></div>

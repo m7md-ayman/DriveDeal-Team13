@@ -1,31 +1,28 @@
-html {
-  font-size: 14px;
+/* Small layout rules Bootstrap does not cover. */
+html, body { min-height: 100%; }
+.app-shell { display: grid; grid-template-columns: 250px minmax(0, 1fr); min-height: 100vh; }
+.sidebar { position: sticky; top: 0; height: 100vh; height: 100dvh; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.sidebar-user { display: flex; align-items: center; gap: .75rem; }
+.avatar { display: grid; flex: 0 0 2.2rem; width: 2.2rem; height: 2.2rem; place-items: center; border-radius: 50%; font-size: .75rem; }
+.owner-nav .nav-link { padding: clamp(.25rem, .75vh, .5rem) .6rem; color: rgba(255,255,255,.75); }
+.owner-nav .nav-link:hover, .owner-nav .nav-link.active { background: rgba(255,255,255,.12); color: #fff; }
+.sidebar-bottom { flex: 0 0 auto; }
+.chart-frame { position: relative; height: 250px; }
+.chart-frame.chart-short { height: 220px; }
+@media (max-height: 620px) and (min-width: 768px) {
+    .sidebar { padding-block: .5rem !important; }
+    .sidebar-user { padding-block: .4rem !important; margin-bottom: .4rem !important; }
+    .sidebar-bottom p { display: none; }
+    .owner-nav .nav-link { padding-block: .2rem; }
 }
-
-@media (min-width: 768px) {
-  html {
-    font-size: 16px;
-  }
+@media (max-height: 460px) and (min-width: 768px) {
+    .owner-nav { min-height: 0; max-height: 35vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #6c757d #212529; }
 }
-
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
-}
-
-html {
-  position: relative;
-  min-height: 100%;
-}
-
-body {
-  margin-bottom: 60px;
-}
-
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
-  color: var(--bs-secondary-color);
-  text-align: end;
-}
-
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
-  text-align: start;
+@media (max-width: 767.98px) {
+    .app-shell { display: block; }
+    .sidebar { position: static; height: auto; min-height: 0; }
+    .owner-nav { flex-direction: row !important; flex-wrap: wrap; gap: .15rem .5rem; }
+    .owner-nav .nav-link { padding: .35rem .5rem; }
+    .sidebar-bottom { padding-top: .25rem !important; }
+    .sidebar-bottom p { display: none; }
 }

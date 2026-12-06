@@ -1,0 +1,12 @@
+@page "/Owner/Admins"
+@model DriveDeal_Team13.Pages.Owner.AdminsModel
+@{ ViewData["Title"] = "Administrators"; ViewData["OwnerName"] = Model.OwnerName; }
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4"><div><h1 class="h2">Administrators</h1><p class="text-secondary mb-0">People with access to manage the showroom.</p></div><a class="btn btn-primary" asp-page="/Owner/Records" asp-route-entity="Administrators">Add administrator</a></div>
+@if (TempData["Notice"] is string notice) { <div class="alert alert-success" role="status">@notice</div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+@if (Model.DatabaseError is not null) { <div class="alert alert-danger" role="alert">@Model.DatabaseError</div> }
+<section class="card mb-4"><div class="card-header bg-white d-flex justify-content-between"><h2 class="h5 mb-0">Administrator list</h2><span class="text-secondary">@Model.Admins.Count records</span></div><div class="table-responsive"><table class="table table-striped align-middle mb-0"><thead><tr><th>ID</th><th>Administrator</th><th>Email</th><th>Phone</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+@if (Model.Admins.Count == 0) { <tr><td colspan="6" class="text-center text-secondary py-4">No administrators are recorded yet.</td></tr> }
+else { @foreach (var admin in Model.Admins) { <tr><td>@admin.Id</td><td>@admin.FullName</td><td>@admin.Email</td><td>@admin.Phone</td><td><form method="post" asp-page-handler="ToggleStatus"><input type="hidden" name="id" value="@admin.Id" /><button class="btn btn-sm @(admin.Status == "Active" ? "btn-success" : "btn-secondary")" type="submit" aria-label="Change @admin.FullName account status">@admin.Status</button></form></td><td><div class="d-flex gap-2"><a class="btn btn-sm btn-outline-primary" asp-page="/Owner/Records" asp-route-entity="Administrators" asp-route-edit="@admin.Id">Edit</a><form method="post" asp-page="/Owner/Records" asp-page-handler="Delete" onsubmit="return confirm('Delete this administrator?');"><input type="hidden" name="Entity" value="Administrators" /><input type="hidden" name="RecordId" value="@admin.Id" /><button class="btn btn-sm btn-outline-danger" type="submit">Delete</button></form></div></td></tr> } }
+</tbody></table></div></section>
+<p class="text-secondary">Set the administrator’s username and password in Database records when creating the account.</p>

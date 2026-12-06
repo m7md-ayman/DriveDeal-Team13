@@ -7,4 +7,8 @@
     <RootNamespace>DriveDeal_Team13</RootNamespace>
   </PropertyGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.2" />
+  </ItemGroup>
+
 </Project>
