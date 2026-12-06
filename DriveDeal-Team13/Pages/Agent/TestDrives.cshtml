@@ -1,0 +1,35 @@
+@page "/Agent/TestDrives"
+@model DriveDeal_Team13.Pages.Agent.TestDrivesModel
+@{ ViewData["Title"] = "Test Drive Requests"; }
+<h1 class="h2">Test Drive Requests</h1>
+<p class="text-secondary">Check bookings and confirm or decline requests.</p>
+@if (TempData["Notice"] is string notice) { <div class="alert alert-success">@notice</div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-danger">@error</div> }
+@if (Model.DatabaseError != null) { <div class="alert alert-danger">@Model.DatabaseError</div> }
+<form method="get" class="d-flex align-items-end gap-2 mb-3">
+    <div><label class="form-label">Status</label><select asp-for="Filter" class="form-select"><option value="All">All</option><option value="Pending">Pending</option><option value="Confirmed">Confirmed</option><option value="Completed">Completed</option><option value="Declined">Declined</option></select></div>
+    <button class="btn btn-outline-primary">Filter</button>
+</form>
+<div class="card"><div class="table-responsive"><table class="table table-striped align-middle mb-0">
+    <thead><tr><th>Customer</th><th>Car</th><th>Date and time</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>
+        @foreach (var drive in Model.Drives.Where(d => Model.Filter == "All" || d.Status == Model.Filter))
+        {
+            <tr>
+                <td>@drive.Customer</td><td>@drive.Car</td><td>@drive.Date.ToString("dd MMM yyyy") · @drive.Time.ToString(@"hh\:mm")</td>
+                <td><span class="badge text-bg-light border">@drive.Status</span></td>
+                <td>
+                    @if (drive.Status == "Pending")
+                    {
+                        <div class="d-flex gap-2">
+                            <form method="post" asp-page-handler="Decide"><input type="hidden" name="DriveId" value="@drive.Id" /><input type="hidden" name="Decision" value="Confirmed" /><button class="btn btn-sm btn-primary">Confirm</button></form>
+                            <form method="post" asp-page-handler="Decide"><input type="hidden" name="DriveId" value="@drive.Id" /><input type="hidden" name="Decision" value="Declined" /><button class="btn btn-sm btn-outline-danger">Decline</button></form>
+                        </div>
+                    }
+                    else { <span class="text-secondary small">—</span> }
+                </td>
+            </tr>
+        }
+        @if (!Model.Drives.Any(d => Model.Filter == "All" || d.Status == Model.Filter)) { <tr><td colspan="5" class="text-center text-secondary py-3">No requests found.</td></tr> }
+    </tbody>
+</table></div></div>

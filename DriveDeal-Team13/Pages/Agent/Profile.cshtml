@@ -1,0 +1,29 @@
+@page "/Agent/Profile"
+@model DriveDeal_Team13.Pages.Agent.ProfileModel
+@{ ViewData["Title"] = "Profile"; }
+<h1 class="h2">Profile</h1>
+<p class="text-secondary">Update contact information and password.</p>
+@if (TempData["Notice"] is string notice) { <div class="alert alert-success">@notice</div> }
+@if (Model.DatabaseError != null) { <div class="alert alert-danger">@Model.DatabaseError</div> }
+<div asp-validation-summary="All" class="text-danger"></div>
+<div class="row g-3">
+    <div class="col-lg-7"><div class="card h-100"><div class="card-header bg-white">Contact information</div><div class="card-body">
+        <form method="post" asp-page-handler="Save">
+            <div class="row g-3 mb-3">
+                <div class="col-md-6"><label asp-for="FirstName" class="form-label">First name</label><input asp-for="FirstName" class="form-control" maxlength="50" required /></div>
+                <div class="col-md-6"><label asp-for="LastName" class="form-label">Last name</label><input asp-for="LastName" class="form-control" maxlength="50" required /></div>
+                <div class="col-md-6"><label asp-for="Email" class="form-label">Email</label><input asp-for="Email" type="email" class="form-control" required /></div>
+                <div class="col-md-6"><label asp-for="Phone" class="form-label">Phone</label><input asp-for="Phone" class="form-control" /></div>
+            </div>
+            <button class="btn btn-primary">Save Changes</button>
+        </form>
+    </div></div></div>
+    <div class="col-lg-5"><div class="card h-100"><div class="card-header bg-white">Change password</div><div class="card-body">
+        <form method="post" asp-page-handler="Password">
+            <div class="mb-3"><label asp-for="CurrentPassword" class="form-label">Current password</label><input asp-for="CurrentPassword" type="password" class="form-control" required /></div>
+            <div class="mb-3"><label asp-for="NewPassword" class="form-label">New password</label><input asp-for="NewPassword" type="password" class="form-control" minlength="8" required /></div>
+            <div class="mb-3"><label asp-for="ConfirmPassword" class="form-label">Confirm password</label><input asp-for="ConfirmPassword" type="password" class="form-control" minlength="8" required /></div>
+            <button class="btn btn-primary">Update Password</button>
+        </form>
+    </div></div></div>
+</div>
