@@ -1,0 +1,42 @@
+﻿@{
+    var name = Context.Session.GetString("UserName") ?? "Customer";
+    var initials = string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(x => x[0])).ToUpperInvariant();
+    var path = Context.Request.Path.Value?.ToLowerInvariant() ?? "";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] - DriveDeal</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar bg-dark text-light p-3 p-lg-4">
+            <a class="navbar-brand text-light fw-semibold mb-3" asp-page="/Customer/Dashboard">DriveDeal <span class="d-block small text-secondary fw-normal">CUSTOMER PORTAL</span></a>
+            <div class="sidebar-user border-top border-bottom border-secondary py-3 mb-3">
+                <span class="avatar bg-secondary text-white">@initials</span>
+                <span><strong class="d-block">@name</strong><small class="text-secondary">Customer</small></span>
+            </div>
+            <span class="small text-uppercase text-secondary fw-semibold mb-2">Customer workspace</span>
+            <nav class="owner-nav nav flex-column" aria-label="Customer pages">
+                <a class="nav-link @(path.EndsWith("dashboard") ? "active" : "")" asp-page="/Customer/Dashboard">Dashboard</a>
+                <a class="nav-link @(path.EndsWith("browsecars") ? "active" : "")" asp-page="/Customer/BrowseCars">Browse Cars</a>
+                <a class="nav-link @(path.EndsWith("inquiries") ? "active" : "")" asp-page="/Customer/Inquiries">My Inquiries</a>
+                <a class="nav-link @(path.EndsWith("testdrives") ? "active" : "")" asp-page="/Customer/TestDrives">Test Drives</a>
+                <a class="nav-link @(path.EndsWith("sales") ? "active" : "")" asp-page="/Customer/Sales">Purchases & Payments</a>
+                <a class="nav-link @(path.EndsWith("profile") ? "active" : "")" asp-page="/Customer/Profile">My Profile</a>
+            </nav>
+            <div class="sidebar-bottom mt-auto pt-3"><a asp-page="/Logout" class="nav-link text-light px-0">Log out</a></div>
+        </aside>
+        <div class="main-column min-vh-100">
+            <header class="navbar bg-white border-bottom px-3 px-lg-4"><span class="text-dark fw-medium">DriveDeal / @ViewData["Title"]</span><span class="badge text-bg-light border">SQL Server - Test</span></header>
+            <main class="container-fluid p-3 p-lg-4">@RenderBody()</main>
+            <footer class="border-top bg-white text-secondary small px-3 py-3">DriveDeal - Customer workspace</footer>
+        </div>
+    </div>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

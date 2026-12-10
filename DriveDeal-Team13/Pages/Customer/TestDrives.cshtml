@@ -1,0 +1,169 @@
+﻿@page
+@model DriveDeal_Team13.Pages.Customer.TestDrivesModel
+@{
+    ViewData["Title"] = "Test Drives";
+    Layout = "_CustomerLayout";
+}
+
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">Test Drives</h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#scheduleTestDriveModal">
+            Schedule Test Drive
+        </button>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.Message))
+{
+    <div class="alert alert-success">@Model.Message</div>
+}
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger">@Model.ErrorMessage</div>
+}
+
+<div class="modal fade" id="scheduleTestDriveModal" tabindex="-1" aria-labelledby="scheduleTestDriveModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="scheduleTestDriveModalLabel">Schedule Test Drive</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form method="post" asp-page-handler="ScheduleTestDrive">
+                    <div class="mb-3">
+                        <label asp-for="NewTestDrive.CarId" class="form-label">Car</label>
+                        <select asp-for="NewTestDrive.CarId" class="form-select" required>
+                            <option value="">Select a car</option>
+                            @foreach (var car in Model.AvailableCars)
+                            {
+                                <option value="@car.CarId">@car.Year @car.ModelName - @car.Color</option>
+                            }
+                        </select>
+                        <span asp-validation-for="NewTestDrive.CarId" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="NewTestDrive.TestDate" class="form-label">Preferred Date</label>
+                        <input asp-for="NewTestDrive.TestDate" type="date" class="form-control" required min="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                        <span asp-validation-for="NewTestDrive.TestDate" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="NewTestDrive.TestTime" class="form-label">Preferred Time</label>
+                        <input asp-for="NewTestDrive.TestTime" type="time" class="form-control" required />
+                        <span asp-validation-for="NewTestDrive.TestTime" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="NewTestDrive.Notes" class="form-label">Notes (optional)</label>
+                        <textarea asp-for="NewTestDrive.Notes" class="form-control" rows="3" placeholder="Any special requirements or questions..."></textarea>
+                        <div class="form-text">Notes are shown here for your reference only.</div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Schedule Test Drive</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (Model.TestDrives.Any())
+{
+    <div class="table-responsive">
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Time</th>
+                    <th>Car</th>
+                    <th>Status</th>
+                    <th>Agent</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var drive in Model.TestDrives)
+                {
+                    <tr>
+                        <td>@drive.TestDate.ToString("yyyy-MM-dd")</td>
+                        <td>@drive.TestTime.ToString("hh:mm tt")</td>
+                        <td>@drive.Car</td>
+                        <td>
+                            <span class="badge bg-@GetStatusBadgeClass(drive.Status)">@drive.Status</span>
+                        </td>
+                        <td>@drive.Agent</td>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#viewTestDriveModal"
+                                    data-drive-car="@drive.Car" data-drive-date="@drive.TestDate.ToString("yyyy-MM-dd")"
+                                    data-drive-time="@drive.TestTime.ToString("hh:mm tt")" data-drive-status="@drive.Status" data-drive-agent="@drive.Agent">
+                                View Details
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+else
+{
+    <div class="alert alert-info">
+        <h4>No test drives scheduled</h4>
+        <p>You haven't scheduled any test drives yet. Click "Schedule Test Drive" to book your first test drive.</p>
+    </div>
+}
+
+<div class="modal fade" id="viewTestDriveModal" tabindex="-1" aria-labelledby="viewTestDriveModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="viewTestDriveModalLabel">Test Drive Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="testDriveDetails"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const viewTestDriveModal = document.getElementById('viewTestDriveModal');
+            viewTestDriveModal.addEventListener('show.bs.modal', function (event) {
+                const button = event.relatedTarget;
+                const car = button.getAttribute('data-drive-car');
+                const date = button.getAttribute('data-drive-date');
+                const time = button.getAttribute('data-drive-time');
+                const status = button.getAttribute('data-drive-status');
+                const agent = button.getAttribute('data-drive-agent');
+                const modalBody = viewTestDriveModal.querySelector('#testDriveDetails');
+                modalBody.innerHTML = `
+                    <h6>Car:</h6>
+                    <p>${car}</p>
+                    <h6>Date & Time:</h6>
+                    <p>${date} at ${time}</p>
+                    <h6>Status:</h6>
+                    <p><span class="badge bg-secondary">${status}</span></p>
+                    <h6>Assigned Agent:</h6>
+                    <p>${agent}</p>
+                `;
+            });
+        });
+    </script>
+}
+
+@functions {
+    private string GetStatusBadgeClass(string status)
+    {
+        return status switch
+        {
+            "Pending" => "warning",
+            "Confirmed" => "success",
+            "Declined" => "danger",
+            "Completed" => "info",
+            _ => "secondary"
+        };
+    }
+}

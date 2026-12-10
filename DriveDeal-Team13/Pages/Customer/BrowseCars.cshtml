@@ -1,0 +1,66 @@
+﻿@page
+@model DriveDeal_Team13.Pages.Customer.BrowseCarsModel
+@{
+    ViewData["Title"] = "Browse Cars";
+    Layout = "_CustomerLayout";
+}
+
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">Browse Cars</h1>
+</div>
+
+<form method="get" class="row g-2 mb-4">
+    <div class="col-md-4">
+        <input name="q" value="@Model.Q" class="form-control" placeholder="Search model, brand, color..." />
+    </div>
+    <div class="col-md-3">
+        <select name="status" class="form-select">
+            <option value="Available" selected="@(Model.Status == "Available")">Available</option>
+            <option value="All" selected="@(Model.Status == "All")">All statuses</option>
+            <option value="Reserved" selected="@(Model.Status == "Reserved")">Reserved</option>
+            <option value="Sold" selected="@(Model.Status == "Sold")">Sold</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <button type="submit" class="btn btn-primary w-100">Filter</button>
+    </div>
+</form>
+
+@if (Model.Cars.Any())
+{
+    <div class="row">
+        @foreach (var car in Model.Cars)
+        {
+            <div class="col-md-6 col-lg-4 mb-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h5 class="card-title">@car.Year @car.Brand @car.ModelName</h5>
+                        <p class="card-text mb-2">
+                            <strong>Body:</strong> @car.BodyType<br />
+                            <strong>Fuel:</strong> @car.FuelType<br />
+                            <strong>Transmission:</strong> @car.Transmission<br />
+                            <strong>Color:</strong> @car.Color<br />
+                            <strong>Mileage:</strong> @car.Mileage.ToString("N0") km<br />
+                            <strong>Price:</strong> @car.Price.ToString("C")
+                        </p>
+                        <p>
+                            <span class="badge bg-@(car.Status == "Available" ? "success" : car.Status == "Reserved" ? "warning" : "secondary")">@car.Status</span>
+                        </p>
+                        <div class="d-flex gap-2 flex-wrap">
+                            <a asp-page="/Customer/CarDetails" asp-route-id="@car.CarId" class="btn btn-sm btn-outline-secondary">View Details</a>
+                            @if (car.Status == "Available")
+                            {
+                                <a asp-page="/Customer/Inquiries" asp-route-carId="@car.CarId" class="btn btn-sm btn-primary">Inquire</a>
+                                <a asp-page="/Customer/TestDrives" asp-route-carId="@car.CarId" class="btn btn-sm btn-outline-primary">Book Test Drive</a>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+else
+{
+    <div class="alert alert-info">No cars found for the selected filters.</div>
+}
