@@ -6,26 +6,6 @@ using Microsoft.Data.SqlClient;
 
 namespace DriveDeal_Team13.Models;
 
-public sealed record StaffMember(int Id, string FirstName, string LastName, string Email, string Phone, string Status, string? Scope = null, DateTime? Joined = null)
-{
-    public string FullName
-    {
-        get { return (FirstName + " " + LastName).Trim(); }
-    }
-
-    public string Initials
-    {
-        get
-        {
-            string first = "";
-            string last = "";
-            if (FirstName.Length > 0) first = FirstName.Substring(0, 1);
-            if (LastName.Length > 0) last = LastName.Substring(0, 1);
-            return (first + last).ToUpperInvariant();
-        }
-    }
-}
-
 public sealed record SaleRow(DateTime DateValue, string Car, string Customer, string Agent, decimal Price, string PaymentType, decimal Balance, string Status)
 {
     public string Date
@@ -168,81 +148,6 @@ public sealed class DatabaseStore
         command.Parameters.Add("@FirstName", SqlDbType.VarChar, 50).Value = first;
         command.Parameters.Add("@LastName", SqlDbType.VarChar, 50).Value = last;
         command.Parameters.Add("@Phone", SqlDbType.VarChar, 20).Value = string.IsNullOrWhiteSpace(phone) ? DBNull.Value : phone;
-    }
-
-    public IReadOnlyList<StaffMember> GetAdmins()
-    {
-        const string sql = """
-            SELECT u.User_ID, u.First_Name, u.Last_Name, u.Email, u.Phone, u.Account_Status
-            FROM dbo.Admin AS a JOIN dbo.Users AS u ON u.User_ID = a.Admin_Id
-            ORDER BY u.Last_Name, u.First_Name, u.User_ID;
-            """;
-        var rows = new List<StaffMember>();
-        using var connection = CreateConnection(); connection.Open();
-        using var command = new SqlCommand(sql, connection);
-        using var reader = command.ExecuteReader();
-        while (reader.Read()) rows.Add(ReadStaff(reader, null, null));
-        return rows;
-    }
-
-    public bool ToggleAdminStatus(int adminId, int ownerId)
-    {
-        return ToggleStaffStatus(adminId, ownerId, true);
-    }
-
-    public bool ToggleAgentStatus(int agentId, int ownerId)
-    {
-        return ToggleStaffStatus(agentId, ownerId, false);
-    }
-
-    private bool ToggleStaffStatus(int staffId, int ownerId, bool isAdmin)
-    {
-        if (staffId == ownerId) return false;
-        using var connection = CreateConnection();
-        connection.Open();
-        using var transaction = connection.BeginTransaction();
-        var roleSql = isAdmin ? "SELECT COUNT(*) FROM dbo.Admin WHERE Admin_Id=@StaffId;" : "SELECT COUNT(*) FROM dbo.Sales_Agent WHERE Agent_ID=@StaffId;";
-        using (var roleCommand = new SqlCommand(roleSql, connection, (SqlTransaction)transaction))
-        {
-            roleCommand.Parameters.Add("@StaffId", SqlDbType.Int).Value = staffId;
-            if (Convert.ToInt32(roleCommand.ExecuteScalar(), CultureInfo.InvariantCulture) != 1) return false;
-        }
-        const string updateSql = "UPDATE dbo.Users SET Account_Status=CASE Account_Status WHEN 'Active' THEN 'Suspended' WHEN 'Suspended' THEN 'Active' ELSE Account_Status END WHERE User_ID=@StaffId AND Account_Status IN ('Active','Suspended');";
-        using var updateCommand = new SqlCommand(updateSql, connection, (SqlTransaction)transaction);
-        updateCommand.Parameters.Add("@StaffId", SqlDbType.Int).Value = staffId;
-        var changed = updateCommand.ExecuteNonQuery() == 1;
-        transaction.Commit();
-        return changed;
-    }
-
-    public IReadOnlyList<StaffMember> GetAgents()
-    {
-        const string sql = """
-            SELECT u.User_ID, u.First_Name, u.Last_Name, u.Email, u.Phone, u.Account_Status, sa.Hire_Date,
-                   COUNT(s.Sale_ID) AS SaleCount
-            FROM dbo.Sales_Agent AS sa JOIN dbo.Users AS u ON u.User_ID = sa.Agent_ID
-            LEFT JOIN dbo.Sale AS s ON s.Agent_ID = sa.Agent_ID
-            GROUP BY u.User_ID, u.First_Name, u.Last_Name, u.Email, u.Phone, u.Account_Status, sa.Hire_Date
-            ORDER BY u.Last_Name, u.First_Name, u.User_ID;
-            """;
-        var rows = new List<StaffMember>();
-        using var connection = CreateConnection(); connection.Open();
-        using var command = new SqlCommand(sql, connection);
-        using var reader = command.ExecuteReader();
-        while (reader.Read())
-        {
-            var row = ReadStaff(reader, reader.GetDateTime(6), null);
-            rows.Add(row with { Scope = $"{reader.GetInt32(7)} sale{(reader.GetInt32(7) == 1 ? "" : "s")}" });
-        }
-        return rows;
-    }
-
-    private static StaffMember ReadStaff(SqlDataReader reader, DateTime? joined, string? scope)
-    {
-        string phone = "—";
-        if (!reader.IsDBNull(4)) phone = reader.GetString(4);
-
-        return new StaffMember(reader.GetInt32(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), phone, reader.GetString(5), scope, joined);
     }
 
     public DashboardData GetDashboard()
