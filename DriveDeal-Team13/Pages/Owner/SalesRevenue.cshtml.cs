@@ -5,8 +5,19 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace DriveDeal_Team13.Pages.Owner;
 
-public sealed class SalesRevenueModel(DatabaseStore store, ILogger<SalesRevenueModel> logger, IWebHostEnvironment environment) : OwnerPageModel
+public sealed class SalesRevenueModel : OwnerPageModel
 {
+    private readonly DatabaseStore store;
+    private readonly ILogger<SalesRevenueModel> logger;
+    private readonly IWebHostEnvironment environment;
+
+    public SalesRevenueModel(DatabaseStore databaseStore, ILogger<SalesRevenueModel> log, IWebHostEnvironment webEnvironment)
+    {
+        store = databaseStore;
+        logger = log;
+        environment = webEnvironment;
+    }
+
     [BindProperty(SupportsGet = true)] public string Period { get; set; } = "All periods";
     [BindProperty(SupportsGet = true)] public string Agent { get; set; } = "All agents";
     [BindProperty(SupportsGet = true)] public string PaymentType { get; set; } = "All payment types";
@@ -19,34 +30,37 @@ public sealed class SalesRevenueModel(DatabaseStore store, ILogger<SalesRevenueM
     public IReadOnlyList<string> PaymentTypes { get; } = ["Cash", "Installment"];
     public string? DebugException { get; private set; }
 
-    public async Task OnGetAsync(CancellationToken cancellationToken)
+    public void OnGet()
     {
-        await LoadAsync(cancellationToken);
+        Load();
     }
 
-    public async Task<IActionResult> OnGetExportAsync(CancellationToken cancellationToken)
+    public IActionResult OnGetExport()
     {
         try
         {
-            var data = await store.GetSalesReportAsync(Period, ParseAgent(), PaymentType, cancellationToken);
+            var data = store.GetSalesReport(Period, ParseAgent(), PaymentType);
             var csv = new StringBuilder("Date,Vehicle,Customer,Agent,Final price,Payment type,Remaining balance,Status\r\n");
             foreach (var row in data.Sales)
                 csv.AppendLine($"\"{Csv(row.Date)}\",\"{Csv(row.Car)}\",\"{Csv(row.Customer)}\",\"{Csv(row.Agent)}\",{row.Price.ToString(System.Globalization.CultureInfo.InvariantCulture)},\"{Csv(row.PaymentType)}\",{row.Balance.ToString(System.Globalization.CultureInfo.InvariantCulture)},\"{Csv(row.Status)}\"");
             return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray(), "text/csv", "drivedeal-sales.csv");
         }
-        catch (Exception ex) { ReportError(ex); await LoadAsync(cancellationToken); return Page(); }
+        catch (Exception ex) { ReportError(ex); Load(); return Page(); }
     }
 
     private int? ParseAgent() => int.TryParse(Agent, out var id) ? id : null;
-    private static string Csv(string value) => value.Replace("\"", "\"\"");
+    private static string Csv(string value)
+    {
+        return value.Replace("\"", "\"\"");
+    }
 
-    private async Task LoadAsync(CancellationToken cancellationToken)
+    private void Load()
     {
         if (Period is not ("All periods" or "Last 30 days" or "Last 90 days" or "Year to date")) Period = "All periods";
         if (PaymentType is not ("All payment types" or "Cash" or "Installment")) PaymentType = "All payment types";
         try
         {
-            var data = await store.GetSalesReportAsync(Period, ParseAgent(), PaymentType, cancellationToken);
+            var data = store.GetSalesReport(Period, ParseAgent(), PaymentType);
             Sales = data.Sales; Agents = data.Agents; InstallmentSales = data.InstallmentSales; CollectedThisMonth = data.CollectedThisMonth; ChartData = data.ChartData;
         }
         catch (Exception ex) { ReportError(ex); }

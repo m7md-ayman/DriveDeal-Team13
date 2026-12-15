@@ -6,8 +6,15 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace DriveDeal_Team13.Pages;
 
-public sealed class LoginModel(DatabaseStore store) : PageModel
+public sealed class LoginModel : PageModel
 {
+    private readonly DatabaseStore store;
+
+    public LoginModel(DatabaseStore databaseStore)
+    {
+        store = databaseStore;
+    }
+
     [BindProperty, Required, StringLength(50)] public string Username { get; set; } = "";
     [BindProperty, Required, DataType(DataType.Password)] public string Password { get; set; } = "";
     public string? ErrorMessage { get; private set; }
@@ -15,21 +22,21 @@ public sealed class LoginModel(DatabaseStore store) : PageModel
     public int CarsSold { get; private set; }
     public decimal Revenue { get; private set; }
 
-    public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
+    public IActionResult OnGet()
     {
         if (HttpContext.Session.GetString("UserRole") == "Owner") return RedirectToPage("/Owner/Dashboard");
         if (HttpContext.Session.GetString("UserRole") is "Customer" or "Admin" or "Sales_Agent") return RedirectToPage("/AccountWelcome");
-        try { var summary = await store.GetLoginSummaryAsync(cancellationToken); CarsSold = summary.CarsSold; Revenue = summary.Revenue; }
+        try { var summary = store.GetLoginSummary(); CarsSold = summary.CarsSold; Revenue = summary.Revenue; }
         catch { DatabaseError = "DriveDeal could not connect to the Test database. Check the connection settings and SQL Server availability, then try again."; }
         return Page();
     }
 
-    public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
+    public IActionResult OnPost()
     {
         if (!ModelState.IsValid) return Page();
         try
         {
-            var account = await store.FindAccountAsync(Username.Trim(), cancellationToken);
+            var account = store.FindAccount(Username.Trim());
             if (account?.Status == "Suspended")
             {
                 ErrorMessage = "This account is suspended.";

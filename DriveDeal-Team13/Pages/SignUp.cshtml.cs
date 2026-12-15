@@ -5,8 +5,15 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace DriveDeal_Team13.Pages;
 
-public sealed class SignUpModel(DatabaseStore store) : PageModel
+public sealed class SignUpModel : PageModel
 {
+    private readonly DatabaseStore store;
+
+    public SignUpModel(DatabaseStore databaseStore)
+    {
+        store = databaseStore;
+    }
+
     [BindProperty, Required, StringLength(50)] public string FirstName { get; set; } = "";
     [BindProperty, Required, StringLength(50)] public string LastName { get; set; } = "";
     [BindProperty, Required, StringLength(50, MinimumLength = 3)] public string Username { get; set; } = "";
@@ -19,17 +26,16 @@ public sealed class SignUpModel(DatabaseStore store) : PageModel
 
     public void OnGet() { }
 
-    public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
+    public IActionResult OnPost()
     {
         if (!AgreeToTerms) ModelState.AddModelError(nameof(AgreeToTerms), "Please accept the account terms to continue.");
         if (!ModelState.IsValid) return Page();
         try
         {
-            var (success, conflict, noAssignment) = await store.AddCustomerAsync(FirstName.Trim(), LastName.Trim(), Username.Trim(), Email.Trim(), Phone, Password, cancellationToken);
+            var (success, conflict) = store.AddCustomer(FirstName.Trim(), LastName.Trim(), Username.Trim(), Email.Trim(), Phone, Password);
             if (!success)
             {
                 if (conflict) ModelState.AddModelError(string.Empty, "That username, email, or phone number is already in use. If you left phone blank, enter a unique phone number; the current database has a unique constraint on Phone.");
-                else if (noAssignment) ModelState.AddModelError(string.Empty, "A customer account could not be assigned because the database has no active administrator or sales agent.");
                 return Page();
             }
             TempData["RegistrationMessage"] = $"Your customer account is ready, {FirstName}. Log in to continue.";

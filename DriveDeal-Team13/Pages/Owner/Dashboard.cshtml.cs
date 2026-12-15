@@ -2,8 +2,15 @@ using DriveDeal_Team13.Models;
 
 namespace DriveDeal_Team13.Pages.Owner;
 
-public sealed class DashboardModel(DatabaseStore store) : OwnerPageModel
+public sealed class DashboardModel : OwnerPageModel
 {
+    private readonly DatabaseStore store;
+
+    public DashboardModel(DatabaseStore databaseStore)
+    {
+        store = databaseStore;
+    }
+
     public string ChartData { get; private set; } = "{}";
     public IReadOnlyList<SaleRow> RecentSales { get; private set; } = [];
     public int StaffCount { get; private set; }
@@ -17,11 +24,11 @@ public sealed class DashboardModel(DatabaseStore store) : OwnerPageModel
     public int InventoryCount { get; private set; }
     public IReadOnlyDictionary<string, int> Inventory { get; private set; } = new Dictionary<string, int>();
 
-    public async Task OnGetAsync(CancellationToken cancellationToken)
+    public void OnGet()
     {
         try
         {
-            var data = await store.GetDashboardAsync(cancellationToken);
+            var data = store.GetDashboard();
             ChartData = data.ChartData; RecentSales = data.RecentSales; StaffCount = data.StaffCount; Revenue = data.Revenue;
             CarsSold = data.CarsSold; Reservations = data.Reservations; Outstanding = data.Outstanding;
             SuspendedStaff = data.SuspendedStaff; OverduePayments = data.OverduePayments; ExpiringReservations = data.ExpiringReservations;

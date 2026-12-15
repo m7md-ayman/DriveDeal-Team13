@@ -8,19 +8,39 @@ namespace DriveDeal_Team13.Models;
 
 public sealed record StaffMember(int Id, string FirstName, string LastName, string Email, string Phone, string Status, string? Scope = null, DateTime? Joined = null)
 {
-    public string FullName => $"{FirstName} {LastName}".Trim();
-    public string Initials => string.Concat(FirstName.FirstOrDefault(), LastName.FirstOrDefault()).ToUpperInvariant();
+    public string FullName
+    {
+        get { return (FirstName + " " + LastName).Trim(); }
+    }
+
+    public string Initials
+    {
+        get
+        {
+            string first = "";
+            string last = "";
+            if (FirstName.Length > 0) first = FirstName.Substring(0, 1);
+            if (LastName.Length > 0) last = LastName.Substring(0, 1);
+            return (first + last).ToUpperInvariant();
+        }
+    }
 }
 
 public sealed record SaleRow(DateTime DateValue, string Car, string Customer, string Agent, decimal Price, string PaymentType, decimal Balance, string Status)
 {
-    public string Date => DateValue.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
+    public string Date
+    {
+        get { return DateValue.ToString("dd MMM yyyy", CultureInfo.InvariantCulture); }
+    }
 }
 
 public sealed record AgentOption(int Id, string Name);
 public sealed record AccountRecord(int UserId, string Username, string FirstName, string LastName, string Email, string? Phone, string Status, string PasswordHash, string Role)
 {
-    public string FullName => $"{FirstName} {LastName}".Trim();
+    public string FullName
+    {
+        get { return (FirstName + " " + LastName).Trim(); }
+    }
 }
 public sealed record DashboardData(decimal Revenue, int CarsSold, int Reservations, decimal Outstanding, int StaffCount,
     string ChartData, IReadOnlyList<SaleRow> RecentSales, int SuspendedStaff, int OverduePayments, int ExpiringReservations,
@@ -32,12 +52,24 @@ public sealed record RecordField(string Name, string Label, string Type = "text"
 public sealed record RecordListItem(string Key, string Key2, IReadOnlyList<string> Values);
 public sealed record RecordOption(string Value, string Label);
 
-public sealed class DatabaseStore(IConfiguration configuration)
+public sealed class DatabaseStore
 {
-    private readonly string _connectionString = configuration.GetConnectionString("DefaultConnection")
-        ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not configured.");
+    private readonly string _connectionString;
 
-    private SqlConnection CreateConnection() => new(_connectionString);
+    public DatabaseStore(IConfiguration configuration)
+    {
+        string? connectionString = configuration.GetConnectionString("DefaultConnection");
+        if (connectionString == null)
+        {
+            throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not configured.");
+        }
+        _connectionString = connectionString;
+    }
+
+    private SqlConnection CreateConnection()
+    {
+        return new SqlConnection(_connectionString);
+    }
 
     public static string HashPassword(string username, string password)
     {
@@ -45,44 +77,44 @@ public sealed class DatabaseStore(IConfiguration configuration)
         return Convert.ToHexStringLower(bytes);
     }
 
-    public async Task<AccountRecord?> FindAccountAsync(string username, CancellationToken cancellationToken = default)
+    public AccountRecord? FindAccount(string username)
     {
         const string sql = "SELECT User_ID,Username,First_Name,Last_Name,Email,Phone,Account_Status,Password FROM dbo.Users WHERE Username=@Username;";
-        await using var connection = CreateConnection();
-        await connection.OpenAsync(cancellationToken);
-        await using var command = new SqlCommand(sql, connection);
+        using var connection = CreateConnection();
+        connection.Open();
+        using var command = new SqlCommand(sql, connection);
         command.Parameters.Add("@Username", SqlDbType.VarChar, 50).Value = username;
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        if (!await reader.ReadAsync(cancellationToken)) return null;
+        using var reader = command.ExecuteReader();
+        if (!reader.Read()) return null;
         var userId = reader.GetInt32(0);
         var user = new AccountRecord(userId, reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.IsDBNull(5) ? null : reader.GetString(5), reader.GetString(6), reader.GetString(7), "");
-        await reader.CloseAsync();
+        reader.Close();
         const string ownerSql = "SELECT COUNT(*) FROM dbo.Owner WHERE Owner_ID=@UserId;";
-        await using var roleCommand = new SqlCommand(ownerSql, connection); roleCommand.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
-        if (Convert.ToInt32(await roleCommand.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) > 0) return user with { Role = "Owner" };
+        using var roleCommand = new SqlCommand(ownerSql, connection); roleCommand.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
+        if (Convert.ToInt32(roleCommand.ExecuteScalar(), CultureInfo.InvariantCulture) > 0) return user with { Role = "Owner" };
         const string adminSql = "SELECT COUNT(*) FROM dbo.Admin WHERE Admin_Id=@UserId;";
-        await using var adminCommand = new SqlCommand(adminSql, connection); adminCommand.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
-        if (Convert.ToInt32(await adminCommand.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) > 0) return user with { Role = "Admin" };
+        using var adminCommand = new SqlCommand(adminSql, connection); adminCommand.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
+        if (Convert.ToInt32(adminCommand.ExecuteScalar(), CultureInfo.InvariantCulture) > 0) return user with { Role = "Admin" };
         const string agentSql = "SELECT COUNT(*) FROM dbo.Sales_Agent WHERE Agent_ID=@UserId;";
-        await using var agentCommand = new SqlCommand(agentSql, connection); agentCommand.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
-        if (Convert.ToInt32(await agentCommand.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) > 0) return user with { Role = "Sales_Agent" };
+        using var agentCommand = new SqlCommand(agentSql, connection); agentCommand.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
+        if (Convert.ToInt32(agentCommand.ExecuteScalar(), CultureInfo.InvariantCulture) > 0) return user with { Role = "Sales_Agent" };
         const string customerSql = "SELECT COUNT(*) FROM dbo.Customer WHERE Customer_ID=@UserId;";
-        await using var customerCommand = new SqlCommand(customerSql, connection); customerCommand.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
-        if (Convert.ToInt32(await customerCommand.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) > 0) return user with { Role = "Customer" };
+        using var customerCommand = new SqlCommand(customerSql, connection); customerCommand.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
+        if (Convert.ToInt32(customerCommand.ExecuteScalar(), CultureInfo.InvariantCulture) > 0) return user with { Role = "Customer" };
         return user;
     }
 
-    public async Task<LoginSummary> GetLoginSummaryAsync(CancellationToken cancellationToken = default)
+    public LoginSummary GetLoginSummary()
     {
         const string sql = "SELECT COUNT(*), COALESCE(SUM(Final_Price), 0) FROM dbo.Sale WHERE Status='Completed';";
-        await using var connection = CreateConnection(); await connection.OpenAsync(cancellationToken);
-        await using var command = new SqlCommand(sql, connection);
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        await reader.ReadAsync(cancellationToken);
+        using var connection = CreateConnection(); connection.Open();
+        using var command = new SqlCommand(sql, connection);
+        using var reader = command.ExecuteReader();
+        reader.Read();
         return new LoginSummary(reader.GetInt32(0), reader.GetDecimal(1));
     }
 
-    public async Task<string?> GetActiveAccountNameAsync(int userId, string role, CancellationToken cancellationToken = default)
+    public string? GetActiveAccountName(int userId, string role)
     {
         var roleSql = role switch
         {
@@ -91,58 +123,41 @@ public sealed class DatabaseStore(IConfiguration configuration)
             "Sales_Agent" => "SELECT COUNT(*) FROM dbo.Sales_Agent WHERE Agent_ID=@UserId;",
             _ => "SELECT 0;"
         };
-        await using var connection = CreateConnection(); await connection.OpenAsync(cancellationToken);
-        await using (var roleCommand = new SqlCommand(roleSql, connection))
+        using var connection = CreateConnection(); connection.Open();
+        using (var roleCommand = new SqlCommand(roleSql, connection))
         {
             roleCommand.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
-            if (Convert.ToInt32(await roleCommand.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) != 1) return null;
+            if (Convert.ToInt32(roleCommand.ExecuteScalar(), CultureInfo.InvariantCulture) != 1) return null;
         }
         const string nameSql = "SELECT CONCAT(First_Name,' ',Last_Name) FROM dbo.Users WHERE User_ID=@UserId AND Account_Status='Active';";
-        await using var nameCommand = new SqlCommand(nameSql, connection); nameCommand.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
-        return (string?)await nameCommand.ExecuteScalarAsync(cancellationToken);
+        using var nameCommand = new SqlCommand(nameSql, connection); nameCommand.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
+        return (string?)nameCommand.ExecuteScalar();
     }
 
-    public async Task<(bool Success, bool Conflict, bool NoAssignment)> AddCustomerAsync(string first, string last, string username, string email,
-        string? phone, string password, CancellationToken cancellationToken = default)
+    public (bool Success, bool Conflict) AddCustomer(string first, string last, string username, string email,
+        string? phone, string password)
     {
         try
         {
-            await using var connection = CreateConnection();
-            await connection.OpenAsync(cancellationToken);
-            await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-            var userId = await NextIdAsync("Users", connection, transaction, cancellationToken);
-            int? adminId = null;
-            int? agentId = null;
-            const string adminSql = "SELECT TOP (1) a.Admin_Id FROM dbo.Admin a JOIN dbo.Users u ON u.User_ID=a.Admin_Id WHERE u.Account_Status='Active' ORDER BY a.Admin_Id;";
-            await using (var command = new SqlCommand(adminSql, connection, transaction))
-            {
-                var result = await command.ExecuteScalarAsync(cancellationToken);
-                if (result is not null && result != DBNull.Value) adminId = Convert.ToInt32(result, CultureInfo.InvariantCulture);
-            }
-            const string agentSql = "SELECT TOP (1) a.Agent_ID FROM dbo.Sales_Agent a JOIN dbo.Users u ON u.User_ID=a.Agent_ID WHERE u.Account_Status='Active' ORDER BY a.Agent_ID;";
-            await using (var command = new SqlCommand(agentSql, connection, transaction))
-            {
-                var result = await command.ExecuteScalarAsync(cancellationToken);
-                if (result is not null && result != DBNull.Value) agentId = Convert.ToInt32(result, CultureInfo.InvariantCulture);
-            }
-            if (!adminId.HasValue || !agentId.HasValue) return (false, false, true);
-            await using (var command = new SqlCommand("INSERT dbo.Users(User_ID,Username,Email,Password,First_Name,Last_Name,Phone,Account_Status) VALUES(@UserId,@Username,@Email,@Password,@FirstName,@LastName,@Phone,'Active');", connection, transaction))
+            using var connection = CreateConnection();
+            connection.Open();
+            using var transaction = (SqlTransaction)connection.BeginTransaction(IsolationLevel.Serializable);
+            var userId = NextId("Users", connection, transaction);
+            using (var command = new SqlCommand("INSERT dbo.Users(User_ID,Username,Email,Password,First_Name,Last_Name,Phone,Account_Status) VALUES(@UserId,@Username,@Email,@Password,@FirstName,@LastName,@Phone,'Active');", connection, transaction))
             {
                 command.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
                 AddUserParameters(command, first, last, username, email, phone, HashPassword(username, password));
-                await command.ExecuteNonQueryAsync(cancellationToken);
+                command.ExecuteNonQuery();
             }
-            await using (var command = new SqlCommand("INSERT dbo.Customer(Customer_ID,Assigned_Admin_ID,Assigned_Agent_ID) VALUES(@UserId,@AdminId,@AgentId);", connection, transaction))
+            using (var command = new SqlCommand("INSERT dbo.Customer(Customer_ID,Created_By_User_ID) VALUES(@UserId,@UserId);", connection, transaction))
             {
                 command.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
-                command.Parameters.Add("@AdminId", SqlDbType.Int).Value = adminId.Value;
-                command.Parameters.Add("@AgentId", SqlDbType.Int).Value = agentId.Value;
-                await command.ExecuteNonQueryAsync(cancellationToken);
+                command.ExecuteNonQuery();
             }
-            await transaction.CommitAsync(cancellationToken);
-            return (true, false, false);
+            transaction.Commit();
+            return (true, false);
         }
-        catch (SqlException ex) when (ex.Number is 2601 or 2627) { return (false, true, false); }
+        catch (SqlException ex) when (ex.Number is 2601 or 2627) { return (false, true); }
     }
 
     private static void AddUserParameters(SqlCommand command, string first, string last, string username, string email, string? phone, string hash)
@@ -155,7 +170,7 @@ public sealed class DatabaseStore(IConfiguration configuration)
         command.Parameters.Add("@Phone", SqlDbType.VarChar, 20).Value = string.IsNullOrWhiteSpace(phone) ? DBNull.Value : phone;
     }
 
-    public async Task<IReadOnlyList<StaffMember>> GetAdminsAsync(CancellationToken cancellationToken = default)
+    public IReadOnlyList<StaffMember> GetAdmins()
     {
         const string sql = """
             SELECT u.User_ID, u.First_Name, u.Last_Name, u.Email, u.Phone, u.Account_Status
@@ -163,40 +178,44 @@ public sealed class DatabaseStore(IConfiguration configuration)
             ORDER BY u.Last_Name, u.First_Name, u.User_ID;
             """;
         var rows = new List<StaffMember>();
-        await using var connection = CreateConnection(); await connection.OpenAsync(cancellationToken);
-        await using var command = new SqlCommand(sql, connection);
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        while (await reader.ReadAsync(cancellationToken)) rows.Add(ReadStaff(reader, null, null));
+        using var connection = CreateConnection(); connection.Open();
+        using var command = new SqlCommand(sql, connection);
+        using var reader = command.ExecuteReader();
+        while (reader.Read()) rows.Add(ReadStaff(reader, null, null));
         return rows;
     }
 
-    public Task<bool> ToggleAdminStatusAsync(int adminId, int ownerId, CancellationToken cancellationToken = default) =>
-        ToggleStaffStatusAsync(adminId, ownerId, true, cancellationToken);
+    public bool ToggleAdminStatus(int adminId, int ownerId)
+    {
+        return ToggleStaffStatus(adminId, ownerId, true);
+    }
 
-    public Task<bool> ToggleAgentStatusAsync(int agentId, int ownerId, CancellationToken cancellationToken = default) =>
-        ToggleStaffStatusAsync(agentId, ownerId, false, cancellationToken);
+    public bool ToggleAgentStatus(int agentId, int ownerId)
+    {
+        return ToggleStaffStatus(agentId, ownerId, false);
+    }
 
-    private async Task<bool> ToggleStaffStatusAsync(int staffId, int ownerId, bool isAdmin, CancellationToken cancellationToken)
+    private bool ToggleStaffStatus(int staffId, int ownerId, bool isAdmin)
     {
         if (staffId == ownerId) return false;
-        await using var connection = CreateConnection();
-        await connection.OpenAsync(cancellationToken);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        using var connection = CreateConnection();
+        connection.Open();
+        using var transaction = connection.BeginTransaction();
         var roleSql = isAdmin ? "SELECT COUNT(*) FROM dbo.Admin WHERE Admin_Id=@StaffId;" : "SELECT COUNT(*) FROM dbo.Sales_Agent WHERE Agent_ID=@StaffId;";
-        await using (var roleCommand = new SqlCommand(roleSql, connection, (SqlTransaction)transaction))
+        using (var roleCommand = new SqlCommand(roleSql, connection, (SqlTransaction)transaction))
         {
             roleCommand.Parameters.Add("@StaffId", SqlDbType.Int).Value = staffId;
-            if (Convert.ToInt32(await roleCommand.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) != 1) return false;
+            if (Convert.ToInt32(roleCommand.ExecuteScalar(), CultureInfo.InvariantCulture) != 1) return false;
         }
         const string updateSql = "UPDATE dbo.Users SET Account_Status=CASE Account_Status WHEN 'Active' THEN 'Suspended' WHEN 'Suspended' THEN 'Active' ELSE Account_Status END WHERE User_ID=@StaffId AND Account_Status IN ('Active','Suspended');";
-        await using var updateCommand = new SqlCommand(updateSql, connection, (SqlTransaction)transaction);
+        using var updateCommand = new SqlCommand(updateSql, connection, (SqlTransaction)transaction);
         updateCommand.Parameters.Add("@StaffId", SqlDbType.Int).Value = staffId;
-        var changed = await updateCommand.ExecuteNonQueryAsync(cancellationToken) == 1;
-        await transaction.CommitAsync(cancellationToken);
+        var changed = updateCommand.ExecuteNonQuery() == 1;
+        transaction.Commit();
         return changed;
     }
 
-    public async Task<IReadOnlyList<StaffMember>> GetAgentsAsync(CancellationToken cancellationToken = default)
+    public IReadOnlyList<StaffMember> GetAgents()
     {
         const string sql = """
             SELECT u.User_ID, u.First_Name, u.Last_Name, u.Email, u.Phone, u.Account_Status, sa.Hire_Date,
@@ -207,10 +226,10 @@ public sealed class DatabaseStore(IConfiguration configuration)
             ORDER BY u.Last_Name, u.First_Name, u.User_ID;
             """;
         var rows = new List<StaffMember>();
-        await using var connection = CreateConnection(); await connection.OpenAsync(cancellationToken);
-        await using var command = new SqlCommand(sql, connection);
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        while (await reader.ReadAsync(cancellationToken))
+        using var connection = CreateConnection(); connection.Open();
+        using var command = new SqlCommand(sql, connection);
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
         {
             var row = ReadStaff(reader, reader.GetDateTime(6), null);
             rows.Add(row with { Scope = $"{reader.GetInt32(7)} sale{(reader.GetInt32(7) == 1 ? "" : "s")}" });
@@ -218,10 +237,15 @@ public sealed class DatabaseStore(IConfiguration configuration)
         return rows;
     }
 
-    private static StaffMember ReadStaff(SqlDataReader reader, DateTime? joined, string? scope) =>
-        new(reader.GetInt32(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.IsDBNull(4) ? "—" : reader.GetString(4), reader.GetString(5), scope, joined);
+    private static StaffMember ReadStaff(SqlDataReader reader, DateTime? joined, string? scope)
+    {
+        string phone = "—";
+        if (!reader.IsDBNull(4)) phone = reader.GetString(4);
 
-    public async Task<DashboardData> GetDashboardAsync(CancellationToken cancellationToken = default)
+        return new StaffMember(reader.GetInt32(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), phone, reader.GetString(5), scope, joined);
+    }
+
+    public DashboardData GetDashboard()
     {
         var start = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-5);
         var months = Enumerable.Range(0, 6).Select(i => start.AddMonths(i)).ToArray();
@@ -235,35 +259,35 @@ public sealed class DatabaseStore(IConfiguration configuration)
         decimal total;
         decimal due;
         int sold, reservations, staff, suspended, overdue, expiring, inventoryCount;
-        await using var connection = CreateConnection(); await connection.OpenAsync(cancellationToken);
-        total = await GetDecimalAsync(connection, "SELECT COALESCE(SUM(Final_Price),0) FROM dbo.Sale;", cancellationToken);
-        sold = await GetIntAsync(connection, "SELECT COUNT(*) FROM dbo.Sale WHERE Status='Completed';", cancellationToken);
-        reservations = await GetIntAsync(connection, "SELECT COUNT(*) FROM dbo.Sale WHERE Status='Reserved';", cancellationToken);
-        due = await GetDecimalAsync(connection, "SELECT COALESCE(SUM(Amount),0) FROM dbo.Payment WHERE Status<>'Paid';", cancellationToken);
-        overdue = await GetIntAsync(connection, "SELECT COUNT(*) FROM dbo.Payment WHERE Status='Overdue';", cancellationToken);
-        inventoryCount = await GetIntAsync(connection, "SELECT COUNT(*) FROM dbo.Car;", cancellationToken);
-        expiring = await GetIntAsync(connection, "SELECT COUNT(*) FROM dbo.Sale WHERE Status='Reserved' AND Reservation_Expiry>=@Today AND Reservation_Expiry<@NextWeek;", cancellationToken, ("@Today", DateTime.Today), ("@NextWeek", DateTime.Today.AddDays(7)));
-        var activeAdmins = await GetIntAsync(connection, "SELECT COUNT(*) FROM dbo.Admin a JOIN dbo.Users u ON u.User_ID=a.Admin_Id WHERE u.Account_Status='Active';", cancellationToken);
-        var activeAgents = await GetIntAsync(connection, "SELECT COUNT(*) FROM dbo.Sales_Agent a JOIN dbo.Users u ON u.User_ID=a.Agent_ID WHERE u.Account_Status='Active';", cancellationToken);
-        var suspendedAdmins = await GetIntAsync(connection, "SELECT COUNT(*) FROM dbo.Admin a JOIN dbo.Users u ON u.User_ID=a.Admin_Id WHERE u.Account_Status='Suspended';", cancellationToken);
-        var suspendedAgents = await GetIntAsync(connection, "SELECT COUNT(*) FROM dbo.Sales_Agent a JOIN dbo.Users u ON u.User_ID=a.Agent_ID WHERE u.Account_Status='Suspended';", cancellationToken);
+        using var connection = CreateConnection(); connection.Open();
+        total = GetDecimal(connection, "SELECT COALESCE(SUM(Final_Price),0) FROM dbo.Sale WHERE Status='Completed';");
+        sold = GetInt(connection, "SELECT COUNT(*) FROM dbo.Sale WHERE Status='Completed';");
+        reservations = GetInt(connection, "SELECT COUNT(*) FROM dbo.Sale WHERE Status='Reserved';");
+        due = GetDecimal(connection, "SELECT COALESCE(SUM(Amount),0) FROM dbo.Payment WHERE Status IN ('Upcoming','Overdue');");
+        overdue = GetInt(connection, "SELECT COUNT(*) FROM dbo.Payment WHERE Status='Overdue';");
+        inventoryCount = GetInt(connection, "SELECT COUNT(*) FROM dbo.Car;");
+        expiring = GetInt(connection, "SELECT COUNT(*) FROM dbo.Sale WHERE Status='Reserved' AND Reservation_Expiry>=@Today AND Reservation_Expiry<@NextWeek;", ("@Today", DateTime.Today), ("@NextWeek", DateTime.Today.AddDays(7)));
+        var activeAdmins = GetInt(connection, "SELECT COUNT(*) FROM dbo.Admin a JOIN dbo.Users u ON u.User_ID=a.Admin_Id WHERE u.Account_Status='Active';");
+        var activeAgents = GetInt(connection, "SELECT COUNT(*) FROM dbo.Sales_Agent a JOIN dbo.Users u ON u.User_ID=a.Agent_ID WHERE u.Account_Status='Active';");
+        var suspendedAdmins = GetInt(connection, "SELECT COUNT(*) FROM dbo.Admin a JOIN dbo.Users u ON u.User_ID=a.Admin_Id WHERE u.Account_Status='Suspended';");
+        var suspendedAgents = GetInt(connection, "SELECT COUNT(*) FROM dbo.Sales_Agent a JOIN dbo.Users u ON u.User_ID=a.Agent_ID WHERE u.Account_Status='Suspended';");
         staff = activeAdmins + activeAgents;
         suspended = suspendedAdmins + suspendedAgents;
 
         const string inventorySql = "SELECT Status,COUNT(*) FROM dbo.Car GROUP BY Status;";
-        await using (var command = new SqlCommand(inventorySql, connection))
+        using (var command = new SqlCommand(inventorySql, connection))
         {
-            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-            while (await reader.ReadAsync(cancellationToken)) inventory[reader.GetString(0)] = reader.GetInt32(1);
+            using var reader = command.ExecuteReader();
+            while (reader.Read()) inventory[reader.GetString(0)] = reader.GetInt32(1);
         }
-        var users = await GetUserNamesAsync(connection, cancellationToken);
-        var models = await GetModelNamesAsync(connection, cancellationToken);
+        var users = GetUserNames(connection);
+        var models = GetModelNames(connection);
 
         const string recentSql = "SELECT TOP (3) s.Sale_Date,s.Customer_ID,s.Agent_ID,c.Manufacturing_Year,c.Model_ID,s.Final_Price,s.Payment_Type,s.Status FROM dbo.Sale s JOIN dbo.Car c ON c.Car_ID=s.Car_ID ORDER BY s.Sale_Date DESC,s.Sale_ID DESC;";
-        await using (var command = new SqlCommand(recentSql, connection))
+        using (var command = new SqlCommand(recentSql, connection))
         {
-            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-            while (await reader.ReadAsync(cancellationToken))
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
             {
                 var customer = users.GetValueOrDefault(reader.GetInt32(1), "");
                 var agent = users.GetValueOrDefault(reader.GetInt32(2), "");
@@ -272,27 +296,27 @@ public sealed class DatabaseStore(IConfiguration configuration)
             }
         }
 
-        const string monthSql = "SELECT YEAR(Sale_Date),MONTH(Sale_Date),SUM(Final_Price) FROM dbo.Sale WHERE Sale_Date>=@StartDate GROUP BY YEAR(Sale_Date),MONTH(Sale_Date);";
-        await using (var command = new SqlCommand(monthSql, connection))
+        const string monthSql = "SELECT YEAR(Sale_Date),MONTH(Sale_Date),SUM(Final_Price) FROM dbo.Sale WHERE Status='Completed' AND Sale_Date>=@StartDate GROUP BY YEAR(Sale_Date),MONTH(Sale_Date);";
+        using (var command = new SqlCommand(monthSql, connection))
         {
             command.Parameters.Add("@StartDate", SqlDbType.Date).Value = start;
-            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-            while (await reader.ReadAsync(cancellationToken)) { var key = new DateTime(reader.GetInt32(0), reader.GetInt32(1), 1); if (revenue.ContainsKey(key)) revenue[key] = reader.GetDecimal(2); }
+            using var reader = command.ExecuteReader();
+            while (reader.Read()) { var key = new DateTime(reader.GetInt32(0), reader.GetInt32(1), 1); if (revenue.ContainsKey(key)) revenue[key] = reader.GetDecimal(2); }
         }
 
-        const string agentSql = "SELECT u.First_Name,u.Last_Name,SUM(s.Final_Price) FROM dbo.Sale s JOIN dbo.Sales_Agent a ON a.Agent_ID=s.Agent_ID JOIN dbo.Users u ON u.User_ID=a.Agent_ID GROUP BY a.Agent_ID,u.First_Name,u.Last_Name ORDER BY SUM(s.Final_Price) DESC;";
-        await using (var command = new SqlCommand(agentSql, connection))
+        const string agentSql = "SELECT u.First_Name,u.Last_Name,COUNT(s.Sale_ID),SUM(s.Final_Price) FROM dbo.Sales_Agent a JOIN dbo.Users u ON a.Agent_ID=u.User_ID LEFT JOIN dbo.Sale s ON a.Agent_ID=s.Agent_ID AND s.Status='Completed' GROUP BY a.Agent_ID,u.First_Name,u.Last_Name ORDER BY SUM(s.Final_Price) DESC;";
+        using (var command = new SqlCommand(agentSql, connection))
         {
-            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-            while (await reader.ReadAsync(cancellationToken) && agentNames.Count < 4) { agentNames.Add(reader.GetString(0) + " " + reader.GetString(1)); agentValues.Add(reader.GetDecimal(2)); }
+            using var reader = command.ExecuteReader();
+            while (reader.Read() && agentNames.Count < 4) { agentNames.Add(reader.GetString(0) + " " + reader.GetString(1)); agentValues.Add(reader.IsDBNull(3) ? 0 : reader.GetDecimal(3)); }
         }
 
         const string paymentSql = "SELECT Payment_Date,Due_Date,Amount,Status FROM dbo.Payment WHERE Payment_Date>=@StartDate OR Due_Date>=@StartDate;";
-        await using (var command = new SqlCommand(paymentSql, connection))
+        using (var command = new SqlCommand(paymentSql, connection))
         {
             command.Parameters.Add("@StartDate", SqlDbType.Date).Value = start;
-            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-            while (await reader.ReadAsync(cancellationToken))
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
             {
                 var paymentDate = reader.IsDBNull(0) ? (reader.IsDBNull(1) ? (DateTime?)null : reader.GetDateTime(1)) : reader.GetDateTime(0);
                 if (!paymentDate.HasValue) continue;
@@ -307,7 +331,7 @@ public sealed class DatabaseStore(IConfiguration configuration)
         return new DashboardData(total, sold, reservations, due, staff, System.Text.Json.JsonSerializer.Serialize(chart), recent, suspended, overdue, expiring, inventoryCount, inventory);
     }
 
-    public async Task<SalesReportData> GetSalesReportAsync(string period, int? agentId, string paymentType, CancellationToken cancellationToken = default)
+    public SalesReportData GetSalesReport(string period, int? agentId, string paymentType)
     {
         var dateFrom = period switch { "Last 30 days" => DateTime.Today.AddDays(-30), "Last 90 days" => DateTime.Today.AddDays(-90), "Year to date" => new DateTime(DateTime.Today.Year, 1, 1), _ => (DateTime?)null };
         const string salesSql = "SELECT Sale_ID,Sale_Date,Customer_ID,Agent_ID,Car_ID,Final_Price,Payment_Type,Status FROM dbo.Sale WHERE (@DateFrom IS NULL OR Sale_Date>=@DateFrom) AND (@AgentId IS NULL OR Agent_ID=@AgentId) AND (@PaymentType='' OR Payment_Type=@PaymentType) ORDER BY Sale_Date DESC,Sale_ID DESC;";
@@ -323,28 +347,28 @@ public sealed class DatabaseStore(IConfiguration configuration)
         var agentValues = new List<decimal>();
         var types = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         decimal collected = 0;
-        await using var connection = CreateConnection(); await connection.OpenAsync(cancellationToken);
-        await using var command = new SqlCommand(salesSql, connection);
+        using var connection = CreateConnection(); connection.Open();
+        using var command = new SqlCommand(salesSql, connection);
         AddSalesReportFilters(command, dateFrom, agentId, selectedPaymentType);
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        while (await reader.ReadAsync(cancellationToken)) rawSales.Add((reader.GetInt32(0), reader.GetDateTime(1), reader.GetInt32(2), reader.GetInt32(3), reader.GetInt32(4), reader.GetDecimal(5), reader.GetString(6), reader.GetString(7)));
-        await reader.CloseAsync();
+        using var reader = command.ExecuteReader();
+        while (reader.Read()) rawSales.Add((reader.GetInt32(0), reader.GetDateTime(1), reader.GetInt32(2), reader.GetInt32(3), reader.GetInt32(4), reader.GetDecimal(5), reader.GetString(6), reader.GetString(7)));
+        reader.Close();
 
-        var users = await GetUserNamesAsync(connection, cancellationToken);
-        var modelNames = await GetModelNamesAsync(connection, cancellationToken);
+        var users = GetUserNames(connection);
+        var modelNames = GetModelNames(connection);
         var carData = new Dictionary<int, (int Year, int ModelId)>();
         const string carSql = "SELECT Car_ID,Manufacturing_Year,Model_ID FROM dbo.Car;";
-        await using (var carCommand = new SqlCommand(carSql, connection))
+        using (var carCommand = new SqlCommand(carSql, connection))
         {
-            await using var carReader = await carCommand.ExecuteReaderAsync(cancellationToken);
-            while (await carReader.ReadAsync(cancellationToken)) carData[carReader.GetInt32(0)] = (carReader.GetInt32(1), carReader.GetInt32(2));
+            using var carReader = carCommand.ExecuteReader();
+            while (carReader.Read()) carData[carReader.GetInt32(0)] = (carReader.GetInt32(1), carReader.GetInt32(2));
         }
         var openBalances = new Dictionary<int, decimal>();
         const string paymentRowsSql = "SELECT Sale_ID,Amount,Status FROM dbo.Payment;";
-        await using (var paymentCommand = new SqlCommand(paymentRowsSql, connection))
+        using (var paymentCommand = new SqlCommand(paymentRowsSql, connection))
         {
-            await using var paymentReader = await paymentCommand.ExecuteReaderAsync(cancellationToken);
-            while (await paymentReader.ReadAsync(cancellationToken))
+            using var paymentReader = paymentCommand.ExecuteReader();
+            while (paymentReader.Read())
             {
                 if (paymentReader.GetString(2) == "Paid") continue;
                 var saleId = paymentReader.GetInt32(0);
@@ -360,43 +384,43 @@ public sealed class DatabaseStore(IConfiguration configuration)
 
         var thisMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
         const string collectedSql = "SELECT COALESCE(SUM(Amount),0) FROM dbo.Payment WHERE Status='Paid' AND Payment_Date>=@StartDate AND Payment_Date<@NextMonth;";
-        await using (var collectedCommand = new SqlCommand(collectedSql, connection))
+        using (var collectedCommand = new SqlCommand(collectedSql, connection))
         {
             collectedCommand.Parameters.Add("@StartDate", SqlDbType.Date).Value = thisMonth;
             collectedCommand.Parameters.Add("@NextMonth", SqlDbType.Date).Value = thisMonth.AddMonths(1);
-            collected = Convert.ToDecimal(await collectedCommand.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture);
+            collected = Convert.ToDecimal(collectedCommand.ExecuteScalar(), CultureInfo.InvariantCulture);
         }
         const string agentOptionsSql = "SELECT s.Agent_ID,u.First_Name,u.Last_Name FROM dbo.Sales_Agent s JOIN dbo.Users u ON u.User_ID=s.Agent_ID ORDER BY u.Last_Name,u.First_Name;";
-        await using (var optionsCommand = new SqlCommand(agentOptionsSql, connection))
+        using (var optionsCommand = new SqlCommand(agentOptionsSql, connection))
         {
-            await using var optionsReader = await optionsCommand.ExecuteReaderAsync(cancellationToken);
-            while (await optionsReader.ReadAsync(cancellationToken)) options.Add(new AgentOption(optionsReader.GetInt32(0), optionsReader.GetString(1) + " " + optionsReader.GetString(2)));
+            using var optionsReader = optionsCommand.ExecuteReader();
+            while (optionsReader.Read()) options.Add(new AgentOption(optionsReader.GetInt32(0), optionsReader.GetString(1) + " " + optionsReader.GetString(2)));
         }
-        const string monthSql = "SELECT YEAR(Sale_Date),MONTH(Sale_Date),SUM(Final_Price),AVG(Final_Price) FROM dbo.Sale WHERE Sale_Date>=@StartDate AND (@DateFrom IS NULL OR Sale_Date>=@DateFrom) AND (@AgentId IS NULL OR Agent_ID=@AgentId) AND (@PaymentType='' OR Payment_Type=@PaymentType) GROUP BY YEAR(Sale_Date),MONTH(Sale_Date);";
-        await using (var monthCommand = new SqlCommand(monthSql, connection))
+        const string monthSql = "SELECT YEAR(Sale_Date),MONTH(Sale_Date),SUM(Final_Price),AVG(Final_Price) FROM dbo.Sale WHERE Status='Completed' AND Sale_Date>=@StartDate AND (@DateFrom IS NULL OR Sale_Date>=@DateFrom) AND (@AgentId IS NULL OR Agent_ID=@AgentId) AND (@PaymentType='' OR Payment_Type=@PaymentType) GROUP BY YEAR(Sale_Date),MONTH(Sale_Date);";
+        using (var monthCommand = new SqlCommand(monthSql, connection))
         {
             monthCommand.Parameters.Add("@StartDate", SqlDbType.Date).Value = start;
             AddSalesReportFilters(monthCommand, dateFrom, agentId, selectedPaymentType);
-            await using var monthReader = await monthCommand.ExecuteReaderAsync(cancellationToken);
-            while (await monthReader.ReadAsync(cancellationToken)) { var key = new DateTime(monthReader.GetInt32(0), monthReader.GetInt32(1), 1); if (revenue.ContainsKey(key)) { revenue[key] = monthReader.GetDecimal(2); average[key] = monthReader.GetDecimal(3); } }
+            using var monthReader = monthCommand.ExecuteReader();
+            while (monthReader.Read()) { var key = new DateTime(monthReader.GetInt32(0), monthReader.GetInt32(1), 1); if (revenue.ContainsKey(key)) { revenue[key] = monthReader.GetDecimal(2); average[key] = monthReader.GetDecimal(3); } }
         }
-        const string agentSalesSql = "SELECT u.First_Name,u.Last_Name,SUM(s.Final_Price) FROM dbo.Sale s JOIN dbo.Sales_Agent a ON a.Agent_ID=s.Agent_ID JOIN dbo.Users u ON u.User_ID=a.Agent_ID WHERE (@DateFrom IS NULL OR s.Sale_Date>=@DateFrom) AND (@AgentId IS NULL OR s.Agent_ID=@AgentId) AND (@PaymentType='' OR s.Payment_Type=@PaymentType) GROUP BY a.Agent_ID,u.First_Name,u.Last_Name ORDER BY SUM(s.Final_Price) DESC;";
-        await using (var agentCommand = new SqlCommand(agentSalesSql, connection))
+        const string agentSalesSql = "SELECT u.First_Name,u.Last_Name,SUM(s.Final_Price) FROM dbo.Sale s JOIN dbo.Sales_Agent a ON a.Agent_ID=s.Agent_ID JOIN dbo.Users u ON u.User_ID=a.Agent_ID WHERE s.Status='Completed' AND (@DateFrom IS NULL OR s.Sale_Date>=@DateFrom) AND (@AgentId IS NULL OR s.Agent_ID=@AgentId) AND (@PaymentType='' OR s.Payment_Type=@PaymentType) GROUP BY a.Agent_ID,u.First_Name,u.Last_Name ORDER BY SUM(s.Final_Price) DESC;";
+        using (var agentCommand = new SqlCommand(agentSalesSql, connection))
         {
             AddSalesReportFilters(agentCommand, dateFrom, agentId, selectedPaymentType);
-            await using var agentReader = await agentCommand.ExecuteReaderAsync(cancellationToken);
-            while (await agentReader.ReadAsync(cancellationToken)) { agentNames.Add(agentReader.GetString(0) + " " + agentReader.GetString(1)); agentValues.Add(agentReader.GetDecimal(2)); }
+            using var agentReader = agentCommand.ExecuteReader();
+            while (agentReader.Read()) { agentNames.Add(agentReader.GetString(0) + " " + agentReader.GetString(1)); agentValues.Add(agentReader.GetDecimal(2)); }
         }
-        const string typeSql = "SELECT Payment_Type,COUNT(*) FROM dbo.Sale WHERE (@DateFrom IS NULL OR Sale_Date>=@DateFrom) AND (@AgentId IS NULL OR Agent_ID=@AgentId) AND (@PaymentType='' OR Payment_Type=@PaymentType) GROUP BY Payment_Type;";
-        await using (var typeCommand = new SqlCommand(typeSql, connection))
+        const string typeSql = "SELECT Payment_Type,COUNT(*) FROM dbo.Sale WHERE Status='Completed' AND (@DateFrom IS NULL OR Sale_Date>=@DateFrom) AND (@AgentId IS NULL OR Agent_ID=@AgentId) AND (@PaymentType='' OR Payment_Type=@PaymentType) GROUP BY Payment_Type;";
+        using (var typeCommand = new SqlCommand(typeSql, connection))
         {
             AddSalesReportFilters(typeCommand, dateFrom, agentId, selectedPaymentType);
-            await using var typeReader = await typeCommand.ExecuteReaderAsync(cancellationToken);
-            while (await typeReader.ReadAsync(cancellationToken)) types[typeReader.GetString(0)] = typeReader.GetInt32(1);
+            using var typeReader = typeCommand.ExecuteReader();
+            while (typeReader.Read()) types[typeReader.GetString(0)] = typeReader.GetInt32(1);
         }
-        var installments = rawSales.Count(sale => sale.PaymentType == "Installment");
+        var installments = rawSales.Count(sale => sale.Status == "Completed" && sale.PaymentType == "Installment");
         var chart = new { months = months.Select(d => d.ToString("MMM", CultureInfo.InvariantCulture)).ToArray(), revenue = months.Select(d => revenue[d]).ToArray(), averagePrice = months.Select(d => average[d]).ToArray(), agentNames, agentRevenue = agentValues, cashSales = types.GetValueOrDefault("Cash"), installmentSales = types.GetValueOrDefault("Installment") };
-        return new SalesReportData(rows, rows.Sum(s => s.Price), installments, collected, System.Text.Json.JsonSerializer.Serialize(chart), options);
+        return new SalesReportData(rows, rows.Where(sale => sale.Status == "Completed").Sum(sale => sale.Price), installments, collected, System.Text.Json.JsonSerializer.Serialize(chart), options);
     }
 
     private static void AddSalesReportFilters(SqlCommand command, DateTime? dateFrom, int? agentId, string paymentType)
@@ -406,77 +430,84 @@ public sealed class DatabaseStore(IConfiguration configuration)
         command.Parameters.Add("@PaymentType", SqlDbType.VarChar, 50).Value = paymentType;
     }
 
-    public async Task<(int Id, string First, string Last, string Email, string? Phone, string Status)?> GetProfileAsync(int userId, CancellationToken cancellationToken = default)
+    public (int Id, string First, string Last, string Email, string? Phone, string Status)? GetProfile(int userId)
     {
-        await using var connection = CreateConnection(); await connection.OpenAsync(cancellationToken);
-        await using (var ownerCommand = new SqlCommand("SELECT COUNT(*) FROM dbo.Owner WHERE Owner_ID=@UserId;", connection))
+        using var connection = CreateConnection(); connection.Open();
+        using (var ownerCommand = new SqlCommand("SELECT COUNT(*) FROM dbo.Owner WHERE Owner_ID=@UserId;", connection))
         {
             ownerCommand.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
-            if (Convert.ToInt32(await ownerCommand.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) == 0) return null;
+            if (Convert.ToInt32(ownerCommand.ExecuteScalar(), CultureInfo.InvariantCulture) == 0) return null;
         }
         const string sql = "SELECT User_ID,First_Name,Last_Name,Email,Phone,Account_Status FROM dbo.Users WHERE User_ID=@UserId;";
-        await using var command = new SqlCommand(sql, connection); command.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        if (!await reader.ReadAsync(cancellationToken)) return null;
+        using var command = new SqlCommand(sql, connection); command.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
+        using var reader = command.ExecuteReader();
+        if (!reader.Read()) return null;
         return (reader.GetInt32(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.IsDBNull(4) ? null : reader.GetString(4), reader.GetString(5));
     }
 
-    public async Task<bool> UpdateProfileAsync(int userId, string first, string last, string email, string? phone, CancellationToken cancellationToken = default)
+    public bool UpdateProfile(int userId, string first, string last, string email, string? phone)
     {
         try
         {
-            await using var connection = CreateConnection(); await connection.OpenAsync(cancellationToken);
-            await using (var ownerCommand = new SqlCommand("SELECT COUNT(*) FROM dbo.Owner WHERE Owner_ID=@UserId;", connection))
+            using var connection = CreateConnection(); connection.Open();
+            using (var ownerCommand = new SqlCommand("SELECT COUNT(*) FROM dbo.Owner WHERE Owner_ID=@UserId;", connection))
             {
                 ownerCommand.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
-                if (Convert.ToInt32(await ownerCommand.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) == 0) return false;
+                if (Convert.ToInt32(ownerCommand.ExecuteScalar(), CultureInfo.InvariantCulture) == 0) return false;
             }
             const string sql = "UPDATE dbo.Users SET First_Name=@FirstName,Last_Name=@LastName,Email=@Email,Phone=@Phone WHERE User_ID=@UserId;";
-            await using var command = new SqlCommand(sql, connection);
+            using var command = new SqlCommand(sql, connection);
             command.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
             command.Parameters.Add("@FirstName", SqlDbType.VarChar, 50).Value = first;
             command.Parameters.Add("@LastName", SqlDbType.VarChar, 50).Value = last;
             command.Parameters.Add("@Email", SqlDbType.VarChar, 255).Value = email;
             command.Parameters.Add("@Phone", SqlDbType.VarChar, 20).Value = string.IsNullOrWhiteSpace(phone) ? DBNull.Value : phone;
-            return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
+            return command.ExecuteNonQuery() == 1;
         }
         catch (SqlException ex) when (ex.Number is 2601 or 2627) { return false; }
     }
 
-    private static async Task<int> GetIntAsync(SqlConnection connection, string sql, CancellationToken cancellationToken, params (string Name, object Value)[] values)
+    private static int GetInt(SqlConnection connection, string sql, params (string Name, object Value)[] values)
     {
-        await using var command = new SqlCommand(sql, connection);
+        using var command = new SqlCommand(sql, connection);
         foreach (var value in values) command.Parameters.Add(value.Name, SqlDbType.Date).Value = value.Value;
-        return Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture);
+        return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
     }
 
-    private static async Task<decimal> GetDecimalAsync(SqlConnection connection, string sql, CancellationToken cancellationToken)
+    private static decimal GetDecimal(SqlConnection connection, string sql)
     {
-        await using var command = new SqlCommand(sql, connection);
-        return Convert.ToDecimal(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture);
+        using var command = new SqlCommand(sql, connection);
+        return Convert.ToDecimal(command.ExecuteScalar(), CultureInfo.InvariantCulture);
     }
 
-    private static async Task<Dictionary<int, string>> GetUserNamesAsync(SqlConnection connection, CancellationToken cancellationToken)
+    private static Dictionary<int, string> GetUserNames(SqlConnection connection)
     {
         const string sql = "SELECT User_ID,First_Name,Last_Name FROM dbo.Users;";
         var names = new Dictionary<int, string>();
-        await using var command = new SqlCommand(sql, connection);
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        while (await reader.ReadAsync(cancellationToken)) names[reader.GetInt32(0)] = reader.GetString(1) + " " + reader.GetString(2);
+        using var command = new SqlCommand(sql, connection);
+        using var reader = command.ExecuteReader();
+        while (reader.Read()) names[reader.GetInt32(0)] = reader.GetString(1) + " " + reader.GetString(2);
         return names;
     }
 
-    private static async Task<Dictionary<int, string>> GetModelNamesAsync(SqlConnection connection, CancellationToken cancellationToken)
+    private static Dictionary<int, string> GetModelNames(SqlConnection connection)
     {
         const string sql = "SELECT m.Model_ID,m.Model_Name,b.Brand_Name FROM dbo.Car_Model m JOIN dbo.Brand b ON b.Brand_ID=m.Brand_ID;";
         var names = new Dictionary<int, string>();
-        await using var command = new SqlCommand(sql, connection);
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        while (await reader.ReadAsync(cancellationToken)) names[reader.GetInt32(0)] = reader.GetString(2) + " " + reader.GetString(1);
+        using var command = new SqlCommand(sql, connection);
+        using var reader = command.ExecuteReader();
+        while (reader.Read()) names[reader.GetInt32(0)] = reader.GetString(2) + " " + reader.GetString(1);
         return names;
     }
 
-    public static IReadOnlyList<string> GetRecordTypes() => ["Administrators", "Sales agents", "Customers", "Brands", "Models", "Cars", "Inquiries", "Test drives", "Sales", "Payments"];
+    public static IReadOnlyList<string> GetRecordTypes()
+    {
+        return new List<string>
+        {
+            "Administrators", "Sales agents", "Customers", "Brands", "Models",
+            "Cars", "Inquiries", "Test drives", "Sales", "Payments"
+        };
+    }
 
     public static IReadOnlyList<RecordField> GetRecordFields(string entity)
     {
@@ -484,10 +515,10 @@ public sealed class DatabaseStore(IConfiguration configuration)
         {
             "Administrators" => [new("Username", "Username"), new("Email", "Email"), new("First_Name", "First name"), new("Last_Name", "Last name"), new("Phone", "Phone", Nullable: true), new("Account_Status", "Account status", "status")],
             "Sales agents" => [new("Username", "Username"), new("Email", "Email"), new("First_Name", "First name"), new("Last_Name", "Last name"), new("Phone", "Phone", Nullable: true), new("Account_Status", "Account status", "status"), new("Hire_Date", "Hire date", "date"), new("Commision_Rate", "Commission rate", "number")],
-            "Customers" => [new("Username", "Username"), new("Email", "Email"), new("First_Name", "First name"), new("Last_Name", "Last name"), new("Phone", "Phone", Nullable: true), new("Account_Status", "Account status", "status"), new("Assigned_Admin_ID", "Administrator", "select", Options: "Admins"), new("Assigned_Agent_ID", "Sales agent", "select", Options: "Agents")],
-            "Brands" => [new("Brand_Name", "Brand name"), new("Admin_Id", "Administrator", "select", Options: "Admins")],
-            "Models" => [new("Model_Name", "Model name"), new("Body_Type", "Body type"), new("Fuel_Type", "Fuel type"), new("Brand_ID", "Brand", "select", Options: "Brands"), new("Admin_Id", "Administrator", "select", Options: "Admins")],
-            "Cars" => [new("Chassis_Number", "Chassis number"), new("Plate_Number", "Plate number", Nullable: true), new("Manufacturing_Year", "Manufacturing year", "integer"), new("Transmission", "Transmission"), new("Status", "Status", "select", Options: "CarStatus"), new("Color", "Color"), new("Asking_Price", "Asking price", "number"), new("Mileage", "Mileage", "integer"), new("Admin_Id", "Administrator", "select", Options: "Admins"), new("Model_ID", "Model", "select", Options: "Models")],
+            "Customers" => [new("Username", "Username"), new("Email", "Email"), new("First_Name", "First name"), new("Last_Name", "Last name"), new("Phone", "Phone", Nullable: true), new("Account_Status", "Account status", "status"), new("Agent_ID", "Sales agent", "select", true, "Agents")],
+            "Brands" => [new("Brand_Name", "Brand name")],
+            "Models" => [new("Model_Name", "Model name"), new("Body_Type", "Body type"), new("Fuel_Type", "Fuel type"), new("Brand_ID", "Brand", "select", Options: "Brands")],
+            "Cars" => [new("Chassis_Number", "Chassis number"), new("Plate_Number", "Plate number", Nullable: true), new("Manufacturing_Year", "Manufacturing year", "integer"), new("Transmission", "Transmission"), new("Status", "Status", "select", Options: "CarStatus"), new("Color", "Color"), new("Asking_Price", "Asking price", "number"), new("Mileage", "Mileage", "integer"), new("Model_ID", "Model", "select", Options: "Models")],
             "Inquiries" => [new("Message", "Message", "textarea"), new("Reply", "Reply", "textarea", true), new("Date_Sent", "Date sent", "date"), new("Status", "Status", "select", Options: "InquiryStatus"), new("Guest_ID", "Guest", "select", true, "Guests"), new("Agent_ID", "Sales agent", "select", true, "Agents"), new("Admin_Id", "Administrator", "select", true, "Admins"), new("Customer_ID", "Customer", "select", true, "Customers"), new("Car_ID", "Car", "select", true, "Cars")],
             "Test drives" => [new("Test_Date", "Test date", "date"), new("Test_Time", "Test time", "time"), new("Status", "Status", "select", Options: "TestDriveStatus"), new("Agent_ID", "Sales agent", "select", true, "Agents"), new("Customer_ID", "Customer", "select", Options: "Customers"), new("Car_ID", "Car", "select", Options: "Cars")],
             "Sales" => [new("Sale_Date", "Sale date", "date"), new("Final_Price", "Final price", "number"), new("Payment_Type", "Payment type", "select", Options: "PaymentType"), new("Reservation_Expiry", "Reservation expiry", "date", true), new("Status", "Status", "select", Options: "SaleStatus"), new("Agent_ID", "Sales agent", "select", Options: "Agents"), new("Customer_ID", "Customer", "select", Options: "Customers"), new("Car_ID", "Car", "select", Options: "Cars")],
@@ -496,28 +527,29 @@ public sealed class DatabaseStore(IConfiguration configuration)
         };
     }
 
-    public async Task<IReadOnlyList<RecordListItem>> GetRecordRowsAsync(string entity, CancellationToken cancellationToken = default)
+    public IReadOnlyList<RecordListItem> GetRecordRows(string entity)
     {
+        if (entity == "Inquiries") return GetInquiryRows();
         var sql = entity switch
         {
             "Administrators" => "SELECT u.User_ID,u.Username,u.Email,u.First_Name,u.Last_Name,u.Phone,u.Account_Status FROM dbo.Admin a JOIN dbo.Users u ON u.User_ID=a.Admin_Id ORDER BY u.Last_Name,u.First_Name;",
             "Sales agents" => "SELECT u.User_ID,u.Username,u.Email,u.First_Name,u.Last_Name,u.Phone,u.Account_Status,s.Hire_Date,s.Commision_Rate FROM dbo.Sales_Agent s JOIN dbo.Users u ON u.User_ID=s.Agent_ID ORDER BY u.Last_Name,u.First_Name;",
-            "Customers" => "SELECT u.User_ID,u.Username,u.Email,u.First_Name,u.Last_Name,u.Phone,u.Account_Status,c.Assigned_Admin_ID,c.Assigned_Agent_ID FROM dbo.Customer c JOIN dbo.Users u ON u.User_ID=c.Customer_ID ORDER BY u.Last_Name,u.First_Name;",
-            "Brands" => "SELECT Brand_ID,Brand_Name,Admin_Id FROM dbo.Brand ORDER BY Brand_Name;",
-            "Models" => "SELECT Model_ID,Model_Name,Body_Type,Fuel_Type,Brand_ID,Admin_Id FROM dbo.Car_Model ORDER BY Model_Name;",
-            "Cars" => "SELECT Car_ID,Chassis_Number,Plate_Number,Manufacturing_Year,Transmission,Status,Color,Asking_Price,Mileage,Admin_Id,Model_ID FROM dbo.Car ORDER BY Car_ID;",
-            "Inquiries" => "SELECT Inquiry_ID,Message,Reply,Date_Sent,Status,Guest_ID,Agent_ID,Admin_Id,Customer_ID,Car_ID FROM dbo.Inquiry ORDER BY Date_Sent DESC;",
+            "Customers" => "SELECT u.User_ID,u.Username,u.Email,u.First_Name,u.Last_Name,u.Phone,u.Account_Status,ca.Agent_ID FROM dbo.Customer c JOIN dbo.Users u ON u.User_ID=c.Customer_ID LEFT JOIN dbo.Customer_Assignment ca ON ca.Customer_ID=c.Customer_ID ORDER BY u.Last_Name,u.First_Name;",
+            "Brands" => "SELECT Brand_ID,Brand_Name FROM dbo.Brand ORDER BY Brand_Name;",
+            "Models" => "SELECT Model_ID,Model_Name,Body_Type,Fuel_Type,Brand_ID FROM dbo.Car_Model ORDER BY Model_Name;",
+            "Cars" => "SELECT Car_ID,Chassis_Number,Plate_Number,Manufacturing_Year,Transmission,Status,Color,Asking_Price,Mileage,Model_ID FROM dbo.Car ORDER BY Car_ID;",
+            "Inquiries" => "SELECT Inquiry_ID,Message,Date_Sent,Status,Guest_ID,Customer_ID,Car_ID FROM dbo.Inquiry ORDER BY Date_Sent DESC;",
             "Test drives" => "SELECT Test_Drive_ID,Test_Date,Test_Time,Status,Agent_ID,Customer_ID,Car_ID FROM dbo.Test_Drive ORDER BY Test_Date DESC,Test_Time DESC;",
             "Sales" => "SELECT Sale_ID,Sale_Date,Final_Price,Payment_Type,Reservation_Expiry,Status,Agent_ID,Customer_ID,Car_ID FROM dbo.Sale ORDER BY Sale_Date DESC;",
             "Payments" => "SELECT Payment_ID,Payment_Purpose,Amount,Payment_Date,Due_Date,Status,Sale_ID FROM dbo.Payment ORDER BY Payment_ID DESC;",
             _ => throw new ArgumentOutOfRangeException(nameof(entity))
         };
         var results = new List<RecordListItem>();
-        await using var connection = CreateConnection(); await connection.OpenAsync(cancellationToken);
-        await using var command = new SqlCommand(sql, connection);
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        using var connection = CreateConnection(); connection.Open();
+        using var command = new SqlCommand(sql, connection);
+        using var reader = command.ExecuteReader();
         var keyCount = 1;
-        while (await reader.ReadAsync(cancellationToken))
+        while (reader.Read())
         {
             var key = Value(reader, 0);
             var values = new List<string>();
@@ -527,12 +559,45 @@ public sealed class DatabaseStore(IConfiguration configuration)
         return results;
     }
 
-    public async Task<IReadOnlyList<RecordOption>> GetRecordOptionsAsync(string source, CancellationToken cancellationToken = default)
+    private IReadOnlyList<RecordListItem> GetInquiryRows()
+    {
+        var rows = new List<(int Id, string Message, string Date, string Status, string Guest, string Customer, string Car)>();
+        var assignments = new Dictionary<int, (string Agent, string Admin)>();
+        var replies = new Dictionary<int, string>();
+        using var connection = CreateConnection();
+        connection.Open();
+        using (var command = new SqlCommand("SELECT Inquiry_ID,Message,Date_Sent,Status,Guest_ID,Customer_ID,Car_ID FROM dbo.Inquiry ORDER BY Date_Sent DESC;", connection))
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read()) rows.Add((reader.GetInt32(0), Value(reader, 1), Value(reader, 2), Value(reader, 3), Value(reader, 4), Value(reader, 5), Value(reader, 6)));
+        }
+        const string assignmentSql = "SELECT Inquiry_ID,Agent_ID,Admin_Id FROM dbo.Inquiry_Assignment;";
+        using (var command = new SqlCommand(assignmentSql, connection))
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read()) assignments[reader.GetInt32(0)] = (Value(reader, 1), Value(reader, 2));
+        }
+        const string replySql = "SELECT Inquiry_ID,Reply FROM dbo.Inquiry_Reply;";
+        using (var command = new SqlCommand(replySql, connection))
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read()) replies[reader.GetInt32(0)] = Value(reader, 1);
+        }
+        var result = new List<RecordListItem>();
+        foreach (var row in rows)
+        {
+            assignments.TryGetValue(row.Id, out var assignment);
+            result.Add(new RecordListItem(row.Id.ToString(CultureInfo.InvariantCulture), "", [row.Message, replies.GetValueOrDefault(row.Id, ""), row.Date, row.Status, row.Guest, assignment.Agent ?? "", assignment.Admin ?? "", row.Customer, row.Car]));
+        }
+        return result;
+    }
+
+    public IReadOnlyList<RecordOption> GetRecordOptions(string source)
     {
         var sql = source switch
         {
             "Admins" => "SELECT a.Admin_Id,CONCAT(u.First_Name,' ',u.Last_Name) FROM dbo.Admin a JOIN dbo.Users u ON u.User_ID=a.Admin_Id ORDER BY u.Last_Name,u.First_Name;",
-            "Agents" => "SELECT a.Agent_ID,CONCAT(u.First_Name,' ',u.Last_Name) FROM dbo.Sales_Agent a JOIN dbo.Users u ON u.User_ID=a.Agent_ID ORDER BY u.Last_Name,u.First_Name;",
+            "Agents" => "SELECT a.Agent_ID,CONCAT(u.First_Name,' ',u.Last_Name) FROM dbo.Sales_Agent a JOIN dbo.Users u ON u.User_ID=a.Agent_ID WHERE u.Account_Status='Active' ORDER BY u.Last_Name,u.First_Name;",
             "Brands" => "SELECT Brand_ID,Brand_Name FROM dbo.Brand ORDER BY Brand_Name;",
             "Models" => "SELECT Model_ID,Model_Name FROM dbo.Car_Model ORDER BY Model_Name;",
             "Customers" => "SELECT c.Customer_ID,CONCAT(u.First_Name,' ',u.Last_Name) FROM dbo.Customer c JOIN dbo.Users u ON u.User_ID=c.Customer_ID ORDER BY u.Last_Name,u.First_Name;",
@@ -548,146 +613,186 @@ public sealed class DatabaseStore(IConfiguration configuration)
             _ => throw new ArgumentOutOfRangeException(nameof(source))
         };
         var results = new List<RecordOption>();
-        await using var connection = CreateConnection(); await connection.OpenAsync(cancellationToken);
-        await using var command = new SqlCommand(sql, connection);
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        while (await reader.ReadAsync(cancellationToken)) results.Add(new RecordOption(Value(reader, 0), Value(reader, 1)));
+        using var connection = CreateConnection(); connection.Open();
+        using var command = new SqlCommand(sql, connection);
+        using var reader = command.ExecuteReader();
+        while (reader.Read()) results.Add(new RecordOption(Value(reader, 0), Value(reader, 1)));
         return results;
     }
 
-    public async Task<IReadOnlyList<string>> GetRecordAsync(string entity, int id, CancellationToken cancellationToken = default)
+    public IReadOnlyList<string> GetRecord(string entity, int id)
     {
+        if (entity == "Inquiries") return GetInquiry(id);
         var sql = entity switch
         {
             "Administrators" => "SELECT u.Username,u.Email,u.First_Name,u.Last_Name,u.Phone FROM dbo.Admin a JOIN dbo.Users u ON u.User_ID=a.Admin_Id WHERE a.Admin_Id=@Id;",
             "Sales agents" => "SELECT u.Username,u.Email,u.First_Name,u.Last_Name,u.Phone,s.Hire_Date,s.Commision_Rate FROM dbo.Sales_Agent s JOIN dbo.Users u ON u.User_ID=s.Agent_ID WHERE s.Agent_ID=@Id;",
-            "Customers" => "SELECT u.Username,u.Email,u.First_Name,u.Last_Name,u.Phone,c.Assigned_Admin_ID,c.Assigned_Agent_ID FROM dbo.Customer c JOIN dbo.Users u ON u.User_ID=c.Customer_ID WHERE c.Customer_ID=@Id;",
-            "Brands" => "SELECT Brand_Name,Admin_Id FROM dbo.Brand WHERE Brand_ID=@Id;",
-            "Models" => "SELECT Model_Name,Body_Type,Fuel_Type,Brand_ID,Admin_Id FROM dbo.Car_Model WHERE Model_ID=@Id;",
-            "Cars" => "SELECT Chassis_Number,Plate_Number,Manufacturing_Year,Transmission,Status,Color,Asking_Price,Mileage,Admin_Id,Model_ID FROM dbo.Car WHERE Car_ID=@Id;",
-            "Inquiries" => "SELECT Message,Reply,Date_Sent,Status,Guest_ID,Agent_ID,Admin_Id,Customer_ID,Car_ID FROM dbo.Inquiry WHERE Inquiry_ID=@Id;",
+            "Customers" => "SELECT u.Username,u.Email,u.First_Name,u.Last_Name,u.Phone,ca.Agent_ID FROM dbo.Customer c JOIN dbo.Users u ON u.User_ID=c.Customer_ID LEFT JOIN dbo.Customer_Assignment ca ON ca.Customer_ID=c.Customer_ID WHERE c.Customer_ID=@Id;",
+            "Brands" => "SELECT Brand_Name FROM dbo.Brand WHERE Brand_ID=@Id;",
+            "Models" => "SELECT Model_Name,Body_Type,Fuel_Type,Brand_ID FROM dbo.Car_Model WHERE Model_ID=@Id;",
+            "Cars" => "SELECT Chassis_Number,Plate_Number,Manufacturing_Year,Transmission,Status,Color,Asking_Price,Mileage,Model_ID FROM dbo.Car WHERE Car_ID=@Id;",
+            "Inquiries" => "SELECT Message,Date_Sent,Status,Guest_ID,Customer_ID,Car_ID FROM dbo.Inquiry WHERE Inquiry_ID=@Id;",
             "Test drives" => "SELECT Test_Date,Test_Time,Status,Agent_ID,Customer_ID,Car_ID FROM dbo.Test_Drive WHERE Test_Drive_ID=@Id;",
             "Sales" => "SELECT Sale_Date,Final_Price,Payment_Type,Reservation_Expiry,Status,Agent_ID,Customer_ID,Car_ID FROM dbo.Sale WHERE Sale_ID=@Id;",
             "Payments" => "SELECT Payment_Purpose,Amount,Payment_Date,Due_Date,Status,Sale_ID FROM dbo.Payment WHERE Payment_ID=@Id;",
             _ => throw new ArgumentOutOfRangeException(nameof(entity))
         };
-        await using var connection = CreateConnection(); await connection.OpenAsync(cancellationToken);
-        await using var command = new SqlCommand(sql, connection); command.Parameters.Add("@Id", SqlDbType.Int).Value = id;
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        using var connection = CreateConnection(); connection.Open();
+        using var command = new SqlCommand(sql, connection); command.Parameters.Add("@Id", SqlDbType.Int).Value = id;
+        using var reader = command.ExecuteReader();
         var values = new List<string>();
-        if (await reader.ReadAsync(cancellationToken)) for (var i = 0; i < reader.FieldCount; i++) values.Add(Value(reader, i));
+        if (reader.Read()) for (var i = 0; i < reader.FieldCount; i++) values.Add(Value(reader, i));
         return values;
     }
 
-    public async Task SaveRecordAsync(string entity, int id, IReadOnlyList<string> values, string password, int ownerId, bool isEdit, CancellationToken cancellationToken = default)
+    private IReadOnlyList<string> GetInquiry(int id)
     {
-        await using var connection = CreateConnection(); await connection.OpenAsync(cancellationToken);
-        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        using var connection = CreateConnection();
+        connection.Open();
+        var values = new List<string>();
+        using (var command = new SqlCommand("SELECT Message,Date_Sent,Status,Guest_ID,Customer_ID,Car_ID FROM dbo.Inquiry WHERE Inquiry_ID=@Id;", connection))
+        {
+            command.Parameters.Add("@Id", SqlDbType.Int).Value = id;
+            using var reader = command.ExecuteReader();
+            if (!reader.Read()) return values;
+            values.Add(Value(reader, 0));
+            values.Add("");
+            values.Add(Value(reader, 1));
+            values.Add(Value(reader, 2));
+            values.Add(Value(reader, 3));
+            values.Add("");
+            values.Add("");
+            values.Add(Value(reader, 4));
+            values.Add(Value(reader, 5));
+        }
+        using (var assignmentCommand = new SqlCommand("SELECT Agent_ID,Admin_Id FROM dbo.Inquiry_Assignment WHERE Inquiry_ID=@Id;", connection))
+        {
+            assignmentCommand.Parameters.Add("@Id", SqlDbType.Int).Value = id;
+            using var reader = assignmentCommand.ExecuteReader();
+            if (reader.Read()) { values[5] = Value(reader, 0); values[6] = Value(reader, 1); }
+        }
+        using (var replyCommand = new SqlCommand("SELECT Reply FROM dbo.Inquiry_Reply WHERE Inquiry_ID=@Id;", connection))
+        {
+            replyCommand.Parameters.Add("@Id", SqlDbType.Int).Value = id;
+            var reply = replyCommand.ExecuteScalar();
+            if (reply is not null && reply != DBNull.Value) values[1] = Convert.ToString(reply, CultureInfo.InvariantCulture) ?? "";
+        }
+        return values;
+    }
+
+    public void SaveRecord(string entity, int id, IReadOnlyList<string> values, string password, int ownerId, bool isEdit)
+    {
+        using var connection = CreateConnection(); connection.Open();
+        using var transaction = connection.BeginTransaction(IsolationLevel.Serializable);
         if (entity is "Customers" or "Administrators" or "Sales agents")
         {
             if (entity is "Administrators" or "Sales agents")
             {
-                await SaveAccountRoleAsync(entity, id, values, password, ownerId, isEdit, connection, (SqlTransaction)transaction, cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
+                SaveAccountRole(entity, id, values, password, ownerId, isEdit, connection, (SqlTransaction)transaction);
+                transaction.Commit();
                 return;
             }
             if (isEdit)
             {
-                await CheckUsernamePasswordAsync(connection, (SqlTransaction)transaction, id, values[0], password, cancellationToken);
+                CheckUsernamePassword(connection, (SqlTransaction)transaction, id, values[0], password);
                 var updateUser = new SqlCommand("UPDATE dbo.Users SET Username=@Username,Email=@Email,First_Name=@First_Name,Last_Name=@Last_Name,Phone=@Phone WHERE User_ID=@Id;", connection, (SqlTransaction)transaction);
                 AddCustomerParameters(updateUser, values, id);
-                await updateUser.ExecuteNonQueryAsync(cancellationToken);
+                updateUser.ExecuteNonQuery();
                 if (!string.IsNullOrWhiteSpace(password))
                 {
-                    await using var passwordCommand = new SqlCommand("UPDATE dbo.Users SET Password=@Password WHERE User_ID=@Id;", connection, (SqlTransaction)transaction);
+                    using var passwordCommand = new SqlCommand("UPDATE dbo.Users SET Password=@Password WHERE User_ID=@Id;", connection, (SqlTransaction)transaction);
                     passwordCommand.Parameters.Add("@Password", SqlDbType.VarChar, 255).Value = HashPassword(values[0], password);
                     passwordCommand.Parameters.Add("@Id", SqlDbType.Int).Value = id;
-                    await passwordCommand.ExecuteNonQueryAsync(cancellationToken);
+                    passwordCommand.ExecuteNonQuery();
                 }
-                await using var updateCustomer = new SqlCommand("UPDATE dbo.Customer SET Assigned_Admin_ID=@AdminId,Assigned_Agent_ID=@AgentId WHERE Customer_ID=@Id;", connection, (SqlTransaction)transaction);
-                updateCustomer.Parameters.Add("@AdminId", SqlDbType.Int).Value = Int(values[5]); updateCustomer.Parameters.Add("@AgentId", SqlDbType.Int).Value = Int(values[6]); updateCustomer.Parameters.Add("@Id", SqlDbType.Int).Value = id;
-                await updateCustomer.ExecuteNonQueryAsync(cancellationToken);
+                SaveCustomerAssignment(connection, (SqlTransaction)transaction, id, Int(values[5]));
             }
             else
             {
-                var userId = await NextIdAsync("Users", connection, (SqlTransaction)transaction, cancellationToken);
+                var userId = NextId("Users", connection, (SqlTransaction)transaction);
                 if (string.IsNullOrWhiteSpace(password)) throw new InvalidOperationException("Enter a password for the new customer account.");
-                await using var insertUser = new SqlCommand("INSERT dbo.Users(User_ID,Username,Email,Password,First_Name,Last_Name,Phone,Account_Status) VALUES(@Id,@Username,@Email,@Password,@First_Name,@Last_Name,@Phone,'Active');", connection, (SqlTransaction)transaction);
+                using var insertUser = new SqlCommand("INSERT dbo.Users(User_ID,Username,Email,Password,First_Name,Last_Name,Phone,Account_Status) VALUES(@Id,@Username,@Email,@Password,@First_Name,@Last_Name,@Phone,'Active');", connection, (SqlTransaction)transaction);
                 AddCustomerParameters(insertUser, values, userId);
                 insertUser.Parameters.Add("@Password", SqlDbType.VarChar, 255).Value = HashPassword(values[0], password);
-                await insertUser.ExecuteNonQueryAsync(cancellationToken);
-                await using var insertCustomer = new SqlCommand("INSERT dbo.Customer(Customer_ID,Assigned_Admin_ID,Assigned_Agent_ID) VALUES(@Id,@AdminId,@AgentId);", connection, (SqlTransaction)transaction);
-                insertCustomer.Parameters.Add("@Id", SqlDbType.Int).Value = userId; insertCustomer.Parameters.Add("@AdminId", SqlDbType.Int).Value = Int(values[5]); insertCustomer.Parameters.Add("@AgentId", SqlDbType.Int).Value = Int(values[6]);
-                await insertCustomer.ExecuteNonQueryAsync(cancellationToken);
+                insertUser.ExecuteNonQuery();
+                using var insertCustomer = new SqlCommand("INSERT dbo.Customer(Customer_ID,Created_By_User_ID) VALUES(@Id,@CreatorId);", connection, (SqlTransaction)transaction);
+                insertCustomer.Parameters.Add("@Id", SqlDbType.Int).Value = userId;
+                insertCustomer.Parameters.Add("@CreatorId", SqlDbType.Int).Value = ownerId;
+                insertCustomer.ExecuteNonQuery();
+                SaveCustomerAssignment(connection, (SqlTransaction)transaction, userId, Int(values[5]));
             }
         }
         else
         {
             var key = id;
-            if (!isEdit) key = await NextIdAsync(entity, connection, (SqlTransaction)transaction, cancellationToken);
+            if (!isEdit) key = NextId(entity, connection, (SqlTransaction)transaction);
             var sql = GetWriteSql(entity, isEdit);
-            await using var command = new SqlCommand(sql, connection, (SqlTransaction)transaction);
+            using var command = new SqlCommand(sql, connection, (SqlTransaction)transaction);
             command.Parameters.Add("@Id", SqlDbType.Int).Value = key;
-            AddRecordParameters(command, entity, values);
-            await command.ExecuteNonQueryAsync(cancellationToken);
+            if (!isEdit && entity is ("Brands" or "Models" or "Cars"))
+                command.Parameters.Add("@CreatorId", SqlDbType.Int).Value = ownerId;
+            if (entity == "Inquiries") AddInquiryParameters(command, values);
+            else AddRecordParameters(command, entity, values);
+            command.ExecuteNonQuery();
+            if (entity == "Inquiries") SaveInquiryDetails(connection, (SqlTransaction)transaction, key, values);
         }
-        await transaction.CommitAsync(cancellationToken);
+        transaction.Commit();
     }
 
-    private async Task SaveAccountRoleAsync(string entity, int id, IReadOnlyList<string> values, string password, int ownerId, bool isEdit, SqlConnection connection, SqlTransaction transaction, CancellationToken cancellationToken)
+    private void SaveAccountRole(string entity, int id, IReadOnlyList<string> values, string password, int ownerId, bool isEdit, SqlConnection connection, SqlTransaction transaction)
     {
         var username = values[0];
         if (!isEdit && string.IsNullOrWhiteSpace(password)) throw new InvalidOperationException("Enter a password for this account.");
-        if (isEdit) await CheckUsernamePasswordAsync(connection, transaction, id, username, password, cancellationToken);
-        if (!isEdit) id = await NextIdAsync("Users", connection, transaction, cancellationToken);
-        await using (var userCommand = new SqlCommand(isEdit
+        if (isEdit) CheckUsernamePassword(connection, transaction, id, username, password);
+        if (!isEdit) id = NextId("Users", connection, transaction);
+        using (var userCommand = new SqlCommand(isEdit
             ? "UPDATE dbo.Users SET Username=@Username,Email=@Email,First_Name=@FirstName,Last_Name=@LastName,Phone=@Phone WHERE User_ID=@Id;"
             : "INSERT dbo.Users(User_ID,Username,Email,Password,First_Name,Last_Name,Phone,Account_Status) VALUES(@Id,@Username,@Email,@Password,@FirstName,@LastName,@Phone,'Active');", connection, transaction))
         {
             AddAccountUserParameters(userCommand, values, id);
             if (!isEdit) userCommand.Parameters.Add("@Password", SqlDbType.VarChar, 255).Value = HashPassword(username, password);
-            await userCommand.ExecuteNonQueryAsync(cancellationToken);
+            userCommand.ExecuteNonQuery();
         }
         if (isEdit && !string.IsNullOrWhiteSpace(password))
         {
-            await using var passwordCommand = new SqlCommand("UPDATE dbo.Users SET Password=@Password WHERE User_ID=@Id;", connection, transaction);
+            using var passwordCommand = new SqlCommand("UPDATE dbo.Users SET Password=@Password WHERE User_ID=@Id;", connection, transaction);
             passwordCommand.Parameters.Add("@Password", SqlDbType.VarChar, 255).Value = HashPassword(username, password);
             passwordCommand.Parameters.Add("@Id", SqlDbType.Int).Value = id;
-            await passwordCommand.ExecuteNonQueryAsync(cancellationToken);
+            passwordCommand.ExecuteNonQuery();
         }
         if (entity == "Administrators" && !isEdit)
         {
-            await using var roleCommand = new SqlCommand("INSERT dbo.Admin(Admin_Id,Owner_ID) VALUES(@Id,@OwnerId);", connection, transaction);
+            using var roleCommand = new SqlCommand("INSERT dbo.Admin(Admin_Id,Owner_ID) VALUES(@Id,@OwnerId);", connection, transaction);
             roleCommand.Parameters.Add("@Id", SqlDbType.Int).Value = id; roleCommand.Parameters.Add("@OwnerId", SqlDbType.Int).Value = ownerId;
-            await roleCommand.ExecuteNonQueryAsync(cancellationToken);
+            roleCommand.ExecuteNonQuery();
         }
         if (entity == "Sales agents")
         {
             if (isEdit)
             {
-                await using var roleCommand = new SqlCommand("UPDATE dbo.Sales_Agent SET Hire_Date=@HireDate,Commision_Rate=@Rate WHERE Agent_ID=@Id;", connection, transaction);
+                using var roleCommand = new SqlCommand("UPDATE dbo.Sales_Agent SET Hire_Date=@HireDate,Commision_Rate=@Rate WHERE Agent_ID=@Id;", connection, transaction);
                 roleCommand.Parameters.Add("@HireDate", SqlDbType.Date).Value = DateTime.Parse(values[5], CultureInfo.InvariantCulture).Date;
                 roleCommand.Parameters.Add("@Rate", SqlDbType.Decimal).Value = decimal.Parse(values[6], CultureInfo.InvariantCulture);
                 roleCommand.Parameters.Add("@Id", SqlDbType.Int).Value = id;
-                await roleCommand.ExecuteNonQueryAsync(cancellationToken);
+                roleCommand.ExecuteNonQuery();
             }
             else
             {
-                await using var roleCommand = new SqlCommand("INSERT dbo.Sales_Agent(Agent_ID,Hire_Date,Commision_Rate,Created_By_Owner_ID,Created_By_Admin_ID) VALUES(@Id,@HireDate,@Rate,@OwnerId,NULL);", connection, transaction);
-                roleCommand.Parameters.Add("@Id", SqlDbType.Int).Value = id; roleCommand.Parameters.Add("@OwnerId", SqlDbType.Int).Value = ownerId;
+                using var roleCommand = new SqlCommand("INSERT dbo.Sales_Agent(Hire_Date,Commision_Rate,Agent_ID,Created_By_User_ID) VALUES(@HireDate,@Rate,@Id,@CreatorId);", connection, transaction);
+                roleCommand.Parameters.Add("@Id", SqlDbType.Int).Value = id; roleCommand.Parameters.Add("@CreatorId", SqlDbType.Int).Value = ownerId;
                 roleCommand.Parameters.Add("@HireDate", SqlDbType.Date).Value = DateTime.Parse(values[5], CultureInfo.InvariantCulture).Date;
                 roleCommand.Parameters.Add("@Rate", SqlDbType.Decimal).Value = decimal.Parse(values[6], CultureInfo.InvariantCulture);
-                await roleCommand.ExecuteNonQueryAsync(cancellationToken);
+                roleCommand.ExecuteNonQuery();
             }
         }
     }
 
-    private static async Task CheckUsernamePasswordAsync(SqlConnection connection, SqlTransaction transaction, int id, string username, string password, CancellationToken cancellationToken)
+    private static void CheckUsernamePassword(SqlConnection connection, SqlTransaction transaction, int id, string username, string password)
     {
         if (!string.IsNullOrWhiteSpace(password)) return;
-        await using var command = new SqlCommand("SELECT Username FROM dbo.Users WHERE User_ID=@Id;", connection, transaction);
+        using var command = new SqlCommand("SELECT Username FROM dbo.Users WHERE User_ID=@Id;", connection, transaction);
         command.Parameters.Add("@Id", SqlDbType.Int).Value = id;
-        var oldUsername = Convert.ToString(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) ?? "";
+        var oldUsername = Convert.ToString(command.ExecuteScalar(), CultureInfo.InvariantCulture) ?? "";
         if (!string.Equals(oldUsername, username, StringComparison.Ordinal)) throw new InvalidOperationException("Enter a new password when changing the username.");
     }
 
@@ -705,14 +810,14 @@ public sealed class DatabaseStore(IConfiguration configuration)
     {
         return entity switch
         {
-            "Brands" when edit => "UPDATE dbo.Brand SET Brand_Name=@p0,Admin_Id=@p1 WHERE Brand_ID=@Id;",
-            "Brands" => "INSERT dbo.Brand(Brand_ID,Brand_Name,Admin_Id) VALUES(@Id,@p0,@p1);",
-            "Models" when edit => "UPDATE dbo.Car_Model SET Model_Name=@p0,Body_Type=@p1,Fuel_Type=@p2,Brand_ID=@p3,Admin_Id=@p4 WHERE Model_ID=@Id;",
-            "Models" => "INSERT dbo.Car_Model(Model_ID,Model_Name,Body_Type,Fuel_Type,Brand_ID,Admin_Id) VALUES(@Id,@p0,@p1,@p2,@p3,@p4);",
-            "Cars" when edit => "UPDATE dbo.Car SET Chassis_Number=@p0,Plate_Number=@p1,Manufacturing_Year=@p2,Transmission=@p3,Status=@p4,Color=@p5,Asking_Price=@p6,Mileage=@p7,Admin_Id=@p8,Model_ID=@p9 WHERE Car_ID=@Id;",
-            "Cars" => "INSERT dbo.Car(Car_ID,Chassis_Number,Plate_Number,Manufacturing_Year,Transmission,Status,Color,Asking_Price,Mileage,Admin_Id,Model_ID) VALUES(@Id,@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9);",
-            "Inquiries" when edit => "UPDATE dbo.Inquiry SET Message=@p0,Reply=@p1,Date_Sent=@p2,Status=@p3,Guest_ID=@p4,Agent_ID=@p5,Admin_Id=@p6,Customer_ID=@p7,Car_ID=@p8 WHERE Inquiry_ID=@Id;",
-            "Inquiries" => "INSERT dbo.Inquiry(Inquiry_ID,Message,Reply,Date_Sent,Status,Guest_ID,Agent_ID,Admin_Id,Customer_ID,Car_ID) VALUES(@Id,@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8);",
+            "Brands" when edit => "UPDATE dbo.Brand SET Brand_Name=@p0 WHERE Brand_ID=@Id;",
+            "Brands" => "INSERT dbo.Brand(Brand_ID,Brand_Name,Added_By_User_ID) VALUES(@Id,@p0,@CreatorId);",
+            "Models" when edit => "UPDATE dbo.Car_Model SET Model_Name=@p0,Body_Type=@p1,Fuel_Type=@p2,Brand_ID=@p3 WHERE Model_ID=@Id;",
+            "Models" => "INSERT dbo.Car_Model(Model_ID,Model_Name,Body_Type,Fuel_Type,Brand_ID,Added_By_User_ID) VALUES(@Id,@p0,@p1,@p2,@p3,@CreatorId);",
+            "Cars" when edit => "UPDATE dbo.Car SET Chassis_Number=@p0,Plate_Number=@p1,Manufacturing_Year=@p2,Transmission=@p3,Status=@p4,Color=@p5,Asking_Price=@p6,Mileage=@p7,Model_ID=@p8 WHERE Car_ID=@Id;",
+            "Cars" => "INSERT dbo.Car(Car_ID,Chassis_Number,Plate_Number,Manufacturing_Year,Transmission,Status,Color,Asking_Price,Mileage,Added_By_User_ID,Model_ID) VALUES(@Id,@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@CreatorId,@p8);",
+            "Inquiries" when edit => "UPDATE dbo.Inquiry SET Message=@p0,Date_Sent=@p1,Status=@p2,Guest_ID=@p3,Customer_ID=@p4,Car_ID=@p5 WHERE Inquiry_ID=@Id;",
+            "Inquiries" => "INSERT dbo.Inquiry(Inquiry_ID,Message,Date_Sent,Status,Guest_ID,Customer_ID,Car_ID) VALUES(@Id,@p0,@p1,@p2,@p3,@p4,@p5);",
             "Test drives" when edit => "UPDATE dbo.Test_Drive SET Test_Date=@p0,Test_Time=@p1,Status=@p2,Agent_ID=@p3,Customer_ID=@p4,Car_ID=@p5 WHERE Test_Drive_ID=@Id;",
             "Test drives" => "INSERT dbo.Test_Drive(Test_Drive_ID,Test_Date,Test_Time,Status,Agent_ID,Customer_ID,Car_ID) VALUES(@Id,@p0,@p1,@p2,@p3,@p4,@p5);",
             "Sales" when edit => "UPDATE dbo.Sale SET Sale_Date=@p0,Final_Price=@p1,Payment_Type=@p2,Reservation_Expiry=@p3,Status=@p4,Agent_ID=@p5,Customer_ID=@p6,Car_ID=@p7 WHERE Sale_ID=@Id;",
@@ -747,6 +852,99 @@ public sealed class DatabaseStore(IConfiguration configuration)
         }
     }
 
+    private static void AddInquiryParameters(SqlCommand command, IReadOnlyList<string> values)
+    {
+        command.Parameters.Add("@p0", SqlDbType.Text).Value = values[0];
+        command.Parameters.Add("@p1", SqlDbType.Date).Value = DateTime.Parse(values[2], CultureInfo.InvariantCulture).Date;
+        command.Parameters.Add("@p2", SqlDbType.VarChar, 50).Value = values[3];
+        command.Parameters.Add("@p3", SqlDbType.Int).Value = string.IsNullOrWhiteSpace(values[4]) ? DBNull.Value : Int(values[4]);
+        command.Parameters.Add("@p4", SqlDbType.Int).Value = string.IsNullOrWhiteSpace(values[7]) ? DBNull.Value : Int(values[7]);
+        command.Parameters.Add("@p5", SqlDbType.Int).Value = string.IsNullOrWhiteSpace(values[8]) ? DBNull.Value : Int(values[8]);
+    }
+
+    private static void SaveInquiryDetails(SqlConnection connection, SqlTransaction transaction, int inquiryId, IReadOnlyList<string> values)
+    {
+        var agentId = Int(values[5]);
+        var adminId = Int(values[6]);
+        if ((agentId == 0) != (adminId == 0)) throw new InvalidOperationException("Choose both a sales agent and an administrator for an assigned inquiry.");
+        var hasAssignment = agentId > 0;
+        var reply = values[1].Trim();
+
+        if (hasAssignment)
+        {
+            const string updateAssignmentSql = "UPDATE dbo.Inquiry_Assignment SET Agent_ID=@AgentId,Admin_Id=@AdminId WHERE Inquiry_ID=@InquiryId;";
+            using var updateAssignment = new SqlCommand(updateAssignmentSql, connection, transaction);
+            updateAssignment.Parameters.Add("@AgentId", SqlDbType.Int).Value = agentId;
+            updateAssignment.Parameters.Add("@AdminId", SqlDbType.Int).Value = adminId;
+            updateAssignment.Parameters.Add("@InquiryId", SqlDbType.Int).Value = inquiryId;
+            if (updateAssignment.ExecuteNonQuery() == 0)
+            {
+                using var insertAssignment = new SqlCommand("INSERT dbo.Inquiry_Assignment(Inquiry_ID,Agent_ID,Admin_Id) VALUES(@InquiryId,@AgentId,@AdminId);", connection, transaction);
+                insertAssignment.Parameters.Add("@InquiryId", SqlDbType.Int).Value = inquiryId;
+                insertAssignment.Parameters.Add("@AgentId", SqlDbType.Int).Value = agentId;
+                insertAssignment.Parameters.Add("@AdminId", SqlDbType.Int).Value = adminId;
+                insertAssignment.ExecuteNonQuery();
+            }
+        }
+        else
+        {
+            if (!string.IsNullOrEmpty(reply)) throw new InvalidOperationException("Assign the inquiry to an agent and administrator before adding a reply.");
+            using var deleteReply = new SqlCommand("DELETE dbo.Inquiry_Reply WHERE Inquiry_ID=@InquiryId;", connection, transaction);
+            deleteReply.Parameters.Add("@InquiryId", SqlDbType.Int).Value = inquiryId;
+            deleteReply.ExecuteNonQuery();
+            using var deleteAssignment = new SqlCommand("DELETE dbo.Inquiry_Assignment WHERE Inquiry_ID=@InquiryId;", connection, transaction);
+            deleteAssignment.Parameters.Add("@InquiryId", SqlDbType.Int).Value = inquiryId;
+            deleteAssignment.ExecuteNonQuery();
+            return;
+        }
+
+        if (string.IsNullOrEmpty(reply))
+        {
+            using var deleteReply = new SqlCommand("DELETE dbo.Inquiry_Reply WHERE Inquiry_ID=@InquiryId;", connection, transaction);
+            deleteReply.Parameters.Add("@InquiryId", SqlDbType.Int).Value = inquiryId;
+            deleteReply.ExecuteNonQuery();
+            return;
+        }
+        using (var updateReply = new SqlCommand("UPDATE dbo.Inquiry_Reply SET Reply=@Reply WHERE Inquiry_ID=@InquiryId;", connection, transaction))
+        {
+            updateReply.Parameters.Add("@InquiryId", SqlDbType.Int).Value = inquiryId;
+            updateReply.Parameters.Add("@Reply", SqlDbType.Text).Value = reply;
+            if (updateReply.ExecuteNonQuery() > 0) return;
+        }
+        using var insertReply = new SqlCommand("INSERT dbo.Inquiry_Reply(Inquiry_ID,Reply) VALUES(@InquiryId,@Reply);", connection, transaction);
+        insertReply.Parameters.Add("@InquiryId", SqlDbType.Int).Value = inquiryId;
+        insertReply.Parameters.Add("@Reply", SqlDbType.Text).Value = reply;
+        insertReply.ExecuteNonQuery();
+    }
+
+    private static void SaveCustomerAssignment(SqlConnection connection, SqlTransaction transaction, int customerId, int agentId)
+    {
+        if (agentId == 0)
+        {
+            using var delete = new SqlCommand("DELETE dbo.Customer_Assignment WHERE Customer_ID=@CustomerId;", connection, transaction);
+            delete.Parameters.Add("@CustomerId", SqlDbType.Int).Value = customerId;
+            delete.ExecuteNonQuery();
+            return;
+        }
+        const string activeAgentSql = "SELECT COUNT(*) FROM dbo.Sales_Agent sa JOIN dbo.Users u ON sa.Agent_ID=u.User_ID WHERE sa.Agent_ID=@AgentId AND u.Account_Status='Active';";
+        using (var check = new SqlCommand(activeAgentSql, connection, transaction))
+        {
+            check.Parameters.Add("@AgentId", SqlDbType.Int).Value = agentId;
+            if (Convert.ToInt32(check.ExecuteScalar(), CultureInfo.InvariantCulture) != 1)
+                throw new InvalidOperationException("Choose an active sales agent for this customer.");
+        }
+        using (var update = new SqlCommand("UPDATE dbo.Customer_Assignment SET Agent_ID=@AgentId WHERE Customer_ID=@CustomerId;", connection, transaction))
+        {
+            update.Parameters.Add("@CustomerId", SqlDbType.Int).Value = customerId;
+            update.Parameters.Add("@AgentId", SqlDbType.Int).Value = agentId;
+            if (update.ExecuteNonQuery() > 0) return;
+        }
+        using var insert = new SqlCommand("INSERT dbo.Customer_Assignment(Customer_ID,Agent_ID) VALUES(@CustomerId,@AgentId);", connection, transaction);
+        insert.Parameters.Add("@CustomerId", SqlDbType.Int).Value = customerId;
+        insert.Parameters.Add("@AgentId", SqlDbType.Int).Value = agentId;
+        insert.ExecuteNonQuery();
+    }
+
     private static void AddCustomerParameters(SqlCommand command, IReadOnlyList<string> values, int id)
     {
         command.Parameters.Add("@Id", SqlDbType.Int).Value = id;
@@ -757,7 +955,7 @@ public sealed class DatabaseStore(IConfiguration configuration)
         command.Parameters.Add("@Phone", SqlDbType.VarChar, 20).Value = string.IsNullOrWhiteSpace(values[4]) ? DBNull.Value : values[4];
     }
 
-    private static async Task<int> NextIdAsync(string entity, SqlConnection connection, SqlTransaction transaction, CancellationToken cancellationToken)
+    private static int NextId(string entity, SqlConnection connection, SqlTransaction transaction)
     {
         var sql = entity switch
         {
@@ -771,64 +969,66 @@ public sealed class DatabaseStore(IConfiguration configuration)
             "Payments" => "SELECT ISNULL(MAX(Payment_ID),0)+1 FROM dbo.Payment WITH(UPDLOCK,HOLDLOCK);",
             _ => throw new ArgumentOutOfRangeException(nameof(entity))
         };
-        await using var command = new SqlCommand(sql, connection, transaction);
-        return Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture);
+        using var command = new SqlCommand(sql, connection, transaction);
+        return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
     }
 
-    public async Task DeleteRecordAsync(string entity, int id, CancellationToken cancellationToken = default)
+    public void DeleteRecord(string entity, int id)
     {
         var sql = entity switch
         {
             "Administrators" or "Sales agents" => "SELECT 1;",
-            "Customers" => "DELETE FROM dbo.Customer WHERE Customer_ID=@Id; DELETE FROM dbo.Users WHERE User_ID=@Id;",
+            "Customers" => "DELETE FROM dbo.Customer_Assignment WHERE Customer_ID=@Id; DELETE FROM dbo.Customer WHERE Customer_ID=@Id; DELETE FROM dbo.Users WHERE User_ID=@Id;",
             "Brands" => "DELETE FROM dbo.Brand WHERE Brand_ID=@Id;",
             "Models" => "DELETE FROM dbo.Car_Model WHERE Model_ID=@Id;",
             "Cars" => "DELETE FROM dbo.Car WHERE Car_ID=@Id;",
-            "Inquiries" => "DELETE FROM dbo.Inquiry WHERE Inquiry_ID=@Id;",
+            "Inquiries" => "DELETE FROM dbo.Inquiry_Reply WHERE Inquiry_ID=@Id; DELETE FROM dbo.Inquiry_Assignment WHERE Inquiry_ID=@Id; DELETE FROM dbo.Inquiry WHERE Inquiry_ID=@Id;",
             "Test drives" => "DELETE FROM dbo.Test_Drive WHERE Test_Drive_ID=@Id;",
             "Sales" => "DELETE FROM dbo.Sale WHERE Sale_ID=@Id;",
             "Payments" => "DELETE FROM dbo.Payment WHERE Payment_ID=@Id;",
             _ => throw new ArgumentOutOfRangeException(nameof(entity))
         };
-        await using var connection = CreateConnection(); await connection.OpenAsync(cancellationToken);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-        await using var command = new SqlCommand(sql, connection, (SqlTransaction)transaction); command.Parameters.Add("@Id", SqlDbType.Int).Value = id;
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        using var connection = CreateConnection(); connection.Open();
+        using var transaction = connection.BeginTransaction();
+        using var command = new SqlCommand(sql, connection, (SqlTransaction)transaction); command.Parameters.Add("@Id", SqlDbType.Int).Value = id;
+        command.ExecuteNonQuery();
         if (entity is "Administrators" or "Sales agents")
         {
-            var roleDelete = entity == "Administrators" ? "DELETE dbo.Admin WHERE Admin_Id=@Id;" : "DELETE dbo.Sales_Agent WHERE Agent_ID=@Id;";
-            await using var roleCommand = new SqlCommand(roleDelete, connection, (SqlTransaction)transaction);
+            var roleDelete = entity == "Administrators"
+                ? "DELETE dbo.Admin WHERE Admin_Id=@Id AND NOT EXISTS (SELECT 1 FROM dbo.Inquiry_Assignment WHERE Admin_Id=@Id);"
+                : "DELETE dbo.Customer_Assignment WHERE Agent_ID=@Id; DELETE dbo.Sales_Agent WHERE Agent_ID=@Id AND NOT EXISTS (SELECT 1 FROM dbo.Sale WHERE Agent_ID=@Id) AND NOT EXISTS (SELECT 1 FROM dbo.Test_Drive WHERE Agent_ID=@Id) AND NOT EXISTS (SELECT 1 FROM dbo.Inquiry_Assignment WHERE Agent_ID=@Id);";
+            using var roleCommand = new SqlCommand(roleDelete, connection, (SqlTransaction)transaction);
             roleCommand.Parameters.Add("@Id", SqlDbType.Int).Value = id;
-            await roleCommand.ExecuteNonQueryAsync(cancellationToken);
-            await using var userCommand = new SqlCommand("DELETE dbo.Users WHERE User_ID=@Id;", connection, (SqlTransaction)transaction);
+            roleCommand.ExecuteNonQuery();
+            using var userCommand = new SqlCommand("DELETE dbo.Users WHERE User_ID=@Id;", connection, (SqlTransaction)transaction);
             userCommand.Parameters.Add("@Id", SqlDbType.Int).Value = id;
-            await userCommand.ExecuteNonQueryAsync(cancellationToken);
+            userCommand.ExecuteNonQuery();
         }
-        await transaction.CommitAsync(cancellationToken);
+        transaction.Commit();
     }
 
-    public Task<bool> ToggleCustomerStatusAsync(int customerId, int ownerId, CancellationToken cancellationToken = default) =>
-        ToggleOtherStatusAsync(customerId, ownerId, "SELECT COUNT(*) FROM dbo.Customer WHERE Customer_ID=@Id;", cancellationToken);
+    public bool ToggleCustomerStatus(int customerId, int ownerId) =>
+        ToggleOtherStatus(customerId, ownerId, "SELECT COUNT(*) FROM dbo.Customer WHERE Customer_ID=@Id;");
 
-    public Task<bool> ToggleAdminAccountStatusAsync(int adminId, int ownerId, CancellationToken cancellationToken = default) =>
-        ToggleOtherStatusAsync(adminId, ownerId, "SELECT COUNT(*) FROM dbo.Admin WHERE Admin_Id=@Id;", cancellationToken);
+    public bool ToggleAdminAccountStatus(int adminId, int ownerId) =>
+        ToggleOtherStatus(adminId, ownerId, "SELECT COUNT(*) FROM dbo.Admin WHERE Admin_Id=@Id;");
 
-    public Task<bool> ToggleAgentAccountStatusAsync(int agentId, int ownerId, CancellationToken cancellationToken = default) =>
-        ToggleOtherStatusAsync(agentId, ownerId, "SELECT COUNT(*) FROM dbo.Sales_Agent WHERE Agent_ID=@Id;", cancellationToken);
+    public bool ToggleAgentAccountStatus(int agentId, int ownerId) =>
+        ToggleOtherStatus(agentId, ownerId, "SELECT COUNT(*) FROM dbo.Sales_Agent WHERE Agent_ID=@Id;");
 
-    private async Task<bool> ToggleOtherStatusAsync(int accountId, int ownerId, string roleSql, CancellationToken cancellationToken)
+    private bool ToggleOtherStatus(int accountId, int ownerId, string roleSql)
     {
         if (accountId == ownerId) return false;
-        await using var connection = CreateConnection(); await connection.OpenAsync(cancellationToken);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-        await using var roleCommand = new SqlCommand(roleSql, connection, (SqlTransaction)transaction);
+        using var connection = CreateConnection(); connection.Open();
+        using var transaction = connection.BeginTransaction();
+        using var roleCommand = new SqlCommand(roleSql, connection, (SqlTransaction)transaction);
         roleCommand.Parameters.Add("@Id", SqlDbType.Int).Value = accountId;
-        if (Convert.ToInt32(await roleCommand.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) != 1) return false;
+        if (Convert.ToInt32(roleCommand.ExecuteScalar(), CultureInfo.InvariantCulture) != 1) return false;
         const string sql = "UPDATE dbo.Users SET Account_Status=CASE Account_Status WHEN 'Active' THEN 'Suspended' WHEN 'Suspended' THEN 'Active' ELSE Account_Status END WHERE User_ID=@Id AND Account_Status IN ('Active','Suspended');";
-        await using var update = new SqlCommand(sql, connection, (SqlTransaction)transaction);
+        using var update = new SqlCommand(sql, connection, (SqlTransaction)transaction);
         update.Parameters.Add("@Id", SqlDbType.Int).Value = accountId;
-        var updated = await update.ExecuteNonQueryAsync(cancellationToken) == 1;
-        await transaction.CommitAsync(cancellationToken);
+        var updated = update.ExecuteNonQuery() == 1;
+        transaction.Commit();
         return updated;
     }
 

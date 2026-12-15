@@ -4,20 +4,27 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace DriveDeal_Team13.Pages.Owner;
 
-public sealed class SalesAgentsModel(DatabaseStore store) : OwnerPageModel
+public sealed class SalesAgentsModel : OwnerPageModel
 {
+    private readonly DatabaseStore store;
+
+    public SalesAgentsModel(DatabaseStore databaseStore)
+    {
+        store = databaseStore;
+    }
+
     public IReadOnlyList<StaffMember> Agents { get; private set; } = [];
     public int ActiveCount => Agents.Count(a => a.Status == "Active");
     public int SuspendedCount => Agents.Count(a => a.Status == "Suspended");
     public StaffMember? TopAgent => Agents.OrderByDescending(a => int.TryParse(a.Scope?.Split(' ')[0], out var count) ? count : 0).FirstOrDefault();
 
-    public async Task OnGetAsync(CancellationToken cancellationToken)
+    public void OnGet()
     {
-        try { Agents = await store.GetAgentsAsync(cancellationToken); }
+        try { Agents = store.GetAgents(); }
         catch { SetDatabaseError(); }
     }
 
-    public async Task<IActionResult> OnPostToggleStatusAsync(int id, CancellationToken cancellationToken)
+    public IActionResult OnPostToggleStatus(int id)
     {
         if (id == UserId)
         {
@@ -26,16 +33,16 @@ public sealed class SalesAgentsModel(DatabaseStore store) : OwnerPageModel
         }
         try
         {
-            if (!await store.ToggleAgentStatusAsync(id, UserId, cancellationToken)) TempData["Error"] = "That sales agent status could not be changed.";
+            if (!store.ToggleAgentStatus(id, UserId)) TempData["Error"] = "That sales agent status could not be changed.";
             else TempData["Notice"] = "Sales agent status updated.";
             return RedirectToPage();
         }
-        catch { SetDatabaseError(); await LoadAsync(cancellationToken); return Page(); }
+        catch { SetDatabaseError(); Load(); return Page(); }
     }
 
-    private async Task LoadAsync(CancellationToken cancellationToken)
+    private void Load()
     {
-        try { Agents = await store.GetAgentsAsync(cancellationToken); }
+        try { Agents = store.GetAgents(); }
         catch { SetDatabaseError(); }
     }
 }

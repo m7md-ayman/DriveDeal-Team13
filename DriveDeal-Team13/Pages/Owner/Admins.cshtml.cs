@@ -4,17 +4,24 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace DriveDeal_Team13.Pages.Owner;
 
-public sealed class AdminsModel(DatabaseStore store) : OwnerPageModel
+public sealed class AdminsModel : OwnerPageModel
 {
+    private readonly DatabaseStore store;
+
+    public AdminsModel(DatabaseStore databaseStore)
+    {
+        store = databaseStore;
+    }
+
     public IReadOnlyList<StaffMember> Admins { get; private set; } = [];
 
-    public async Task OnGetAsync(CancellationToken cancellationToken)
+    public void OnGet()
     {
-        try { Admins = await store.GetAdminsAsync(cancellationToken); }
+        try { Admins = store.GetAdmins(); }
         catch { SetDatabaseError(); }
     }
 
-    public async Task<IActionResult> OnPostToggleStatusAsync(int id, CancellationToken cancellationToken)
+    public IActionResult OnPostToggleStatus(int id)
     {
         if (id == UserId)
         {
@@ -23,16 +30,16 @@ public sealed class AdminsModel(DatabaseStore store) : OwnerPageModel
         }
         try
         {
-            if (!await store.ToggleAdminStatusAsync(id, UserId, cancellationToken)) TempData["Error"] = "That administrator status could not be changed.";
+            if (!store.ToggleAdminStatus(id, UserId)) TempData["Error"] = "That administrator status could not be changed.";
             else TempData["Notice"] = "Administrator status updated.";
             return RedirectToPage();
         }
-        catch { SetDatabaseError(); await LoadAsync(cancellationToken); return Page(); }
+        catch { SetDatabaseError(); Load(); return Page(); }
     }
 
-    private async Task LoadAsync(CancellationToken cancellationToken)
+    private void Load()
     {
-        try { Admins = await store.GetAdminsAsync(cancellationToken); }
+        try { Admins = store.GetAdmins(); }
         catch { SetDatabaseError(); }
     }
 }
