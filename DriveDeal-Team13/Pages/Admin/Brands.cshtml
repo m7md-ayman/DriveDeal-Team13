@@ -1,0 +1,100 @@
+@page "/Admin/Brands"
+@model DriveDeal_Team13.Pages.Admin.BrandsModel
+@{ ViewData["Title"] = "Manage Brands"; }
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+        <h1 class="h2">Manage Brands</h1>
+        <p class="text-secondary mb-0">Add, rename, or remove vehicle manufacturers in the showroom catalog.</p>
+    </div>
+    <a class="btn btn-outline-primary" asp-page="/Admin/CarModels">Manage Car Models</a>
+</div>
+
+@if (TempData["Notice"] is string notice) { <div class="alert alert-success" role="status">@notice</div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+@if (Model.DatabaseError is not null) { <div class="alert alert-danger" role="alert">@Model.DatabaseError</div> }
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-4"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Total Brands</div><div class="fs-3 fw-semibold">@Model.TotalBrands</div></div></div></div>
+    <div class="col-sm-4"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Car Models</div><div class="fs-3 fw-semibold">@Model.TotalModels</div></div></div></div>
+    <div class="col-sm-4"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Vehicles Listed</div><div class="fs-3 fw-semibold">@Model.TotalCars</div></div></div></div>
+</div>
+
+<div class="row g-4">
+    <section class="col-lg-8">
+        <form method="get" class="d-flex gap-2 mb-3">
+            <input asp-for="Search" class="form-control" placeholder="Search brand name..." />
+            <button class="btn btn-outline-primary" type="submit">Search</button>
+            @if (!string.IsNullOrWhiteSpace(Model.Search))
+            {
+                <a class="btn btn-outline-secondary" asp-page="/Admin/Brands">Reset</a>
+            }
+        </form>
+
+        <div class="card">
+            <div class="card-header bg-white d-flex justify-content-between">
+                <h2 class="h5 mb-0">Brand directory</h2>
+                <span class="text-secondary small">@Model.Brands.Count brands</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-striped align-middle mb-0">
+                    <thead><tr><th>ID</th><th>Brand</th><th>Models</th><th>Cars</th><th>Added by</th><th>Actions</th></tr></thead>
+                    <tbody>
+                        @if (Model.Brands.Count == 0)
+                        {
+                            <tr><td colspan="6" class="text-center text-secondary py-4">No brands found.</td></tr>
+                        }
+                        else
+                        {
+                            @foreach (var brand in Model.Brands)
+                            {
+                                <tr>
+                                    <td>@brand.Id</td>
+                                    <td class="fw-medium">@brand.Name</td>
+                                    <td>@brand.ModelCount</td>
+                                    <td>@brand.CarCount</td>
+                                    <td>@brand.AddedBy</td>
+                                    <td>
+                                        <div class="d-flex gap-2">
+                                            <a class="btn btn-sm btn-outline-primary" asp-page="/Admin/Brands" asp-route-edit="@brand.Id">Edit</a>
+                                            <form method="post" asp-page-handler="Delete" onsubmit="return confirm('Delete brand @brand.Name?');">
+                                                <input type="hidden" name="id" value="@brand.Id" />
+                                                <button class="btn btn-sm btn-outline-danger" type="submit" disabled="@(brand.ModelCount > 0)" title="@(brand.ModelCount > 0 ? "Remove all models for this brand first" : "Delete brand")">Delete</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <section class="col-lg-4">
+        <div class="card">
+            <div class="card-header bg-white">
+                <h2 class="h5 mb-0">@(Model.IsEdit ? $"Edit Brand #{Model.EditId}" : "Add Brand")</h2>
+            </div>
+            <div class="card-body">
+                <form method="post" asp-page-handler="Save">
+                    <input type="hidden" asp-for="IsEdit" />
+                    <input type="hidden" asp-for="EditId" />
+                    <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+                    <div class="mb-3">
+                        <label asp-for="BrandName" class="form-label">Brand name</label>
+                        <input asp-for="BrandName" class="form-control" maxlength="50" placeholder="e.g. Toyota, Lexus..." required />
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-primary" type="submit">@(Model.IsEdit ? "Save changes" : "Add brand")</button>
+                        @if (Model.IsEdit)
+                        {
+                            <a class="btn btn-outline-secondary" asp-page="/Admin/Brands">Cancel</a>
+                        }
+                    </div>
+                </form>
+            </div>
+        </div>
+    </section>
+</div>

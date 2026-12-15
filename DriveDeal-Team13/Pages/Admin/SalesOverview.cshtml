@@ -1,0 +1,157 @@
+@page "/Admin/SalesOverview"
+@model DriveDeal_Team13.Pages.Admin.SalesOverviewModel
+@{ ViewData["Title"] = "Sales Overview"; }
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+        <h1 class="h2">Sales Overview</h1>
+        <p class="text-secondary mb-0">Review all showroom sales, reservations, and payment collections across agents.</p>
+    </div>
+    <a class="btn btn-outline-primary"
+       asp-page-handler="Export"
+       asp-route-Search="@Model.Search"
+       asp-route-AgentFilter="@Model.AgentFilter"
+       asp-route-PaymentType="@Model.PaymentType"
+       asp-route-Status="@Model.Status"
+       asp-route-From="@(Model.From?.ToString("yyyy-MM-dd"))"
+       asp-route-To="@(Model.To?.ToString("yyyy-MM-dd"))">Download CSV</a>
+</div>
+
+@if (Model.DatabaseError is not null) { <div class="alert alert-danger" role="alert">@Model.DatabaseError</div> }
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Sales in view</div><div class="fs-3 fw-semibold">@Model.Sales.Count</div><small class="text-secondary">Matching current filters</small></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Total sale value</div><div class="fs-3 fw-semibold">$@Model.TotalValue.ToString("N0")</div><small class="text-secondary">Final agreed prices</small></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Collected</div><div class="fs-3 fw-semibold">$@Model.TotalCollected.ToString("N0")</div><small class="text-secondary">Payments marked paid</small></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Remaining balance</div><div class="fs-3 fw-semibold">$@Model.TotalBalance.ToString("N0")</div><small class="text-secondary">Outstanding across view</small></div></div></div>
+</div>
+
+<form method="get" class="card card-body mb-4">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-3">
+            <label asp-for="Search" class="form-label">Search vehicle, customer, or agent</label>
+            <input asp-for="Search" class="form-control" placeholder="Search..." />
+        </div>
+        <div class="col-md-2">
+            <label asp-for="AgentFilter" class="form-label">Sales agent</label>
+            <select asp-for="AgentFilter" class="form-select">
+                <option value="">All agents</option>
+                @foreach (var a in Model.Agents)
+                {
+                    <option value="@a.Id">@a.Label</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label asp-for="PaymentType" class="form-label">Payment type</label>
+            <select asp-for="PaymentType" class="form-select">
+                <option value="All">All</option>
+                <option value="Cash">Cash</option>
+                <option value="Installment">Installment</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label asp-for="Status" class="form-label">Status</label>
+            <select asp-for="Status" class="form-select">
+                <option value="All">All</option>
+                <option value="Completed">Completed</option>
+                <option value="Active">Active</option>
+                <option value="Reserved">Reserved</option>
+            </select>
+        </div>
+        <div class="col-md-1">
+            <label asp-for="From" class="form-label">From</label>
+            <input asp-for="From" type="date" class="form-control" />
+        </div>
+        <div class="col-md-1">
+            <label asp-for="To" class="form-label">To</label>
+            <input asp-for="To" type="date" class="form-control" />
+        </div>
+        <div class="col-md-1 d-grid">
+            <button class="btn btn-primary" type="submit">Go</button>
+        </div>
+    </div>
+</form>
+
+<section class="card">
+    <div class="card-header bg-white d-flex justify-content-between">
+        <h2 class="h5 mb-0">Showroom sales ledger</h2>
+        <span class="text-secondary small">@Model.Sales.Count records</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-striped align-middle mb-0">
+            <thead>
+                <tr><th>ID</th><th>Date</th><th>Vehicle</th><th>Customer</th><th>Sales agent</th><th>Price</th><th>Payment</th><th>Paid / Balance</th><th>Status</th><th>Payments</th></tr>
+            </thead>
+            <tbody>
+                @if (Model.Sales.Count == 0)
+                {
+                    <tr><td colspan="10" class="text-center text-secondary py-4">No matching sales found.</td></tr>
+                }
+                else
+                {
+                    @foreach (var sale in Model.Sales)
+                    {
+                        var payments = Model.PaymentsBySale.GetValueOrDefault(sale.Id) ?? [];
+                        var badge = sale.Status switch
+                        {
+                            "Completed" => "text-bg-success",
+                            "Reserved" => "text-bg-warning",
+                            _ => "text-bg-primary"
+                        };
+                        <tr>
+                            <td>@sale.Id</td>
+                            <td class="text-nowrap">@sale.DateLabel</td>
+                            <td>
+                                <div class="fw-medium">@sale.Vehicle</div>
+                                <small class="text-secondary"><code>@sale.ChassisNumber</code></small>
+                            </td>
+                            <td>@sale.CustomerName</td>
+                            <td>@sale.AgentName</td>
+                            <td class="fw-medium">$@sale.FinalPrice.ToString("N2")</td>
+                            <td>
+                                <div>@sale.PaymentType</div>
+                                @if (sale.ReservationExpiry.HasValue)
+                                {
+                                    <small class="text-secondary">Exp: @sale.ReservationExpiry.Value.ToString("dd MMM")</small>
+                                }
+                            </td>
+                            <td>
+                                <div class="text-success small">Paid: $@sale.PaidAmount.ToString("N2")</div>
+                                <div class="text-secondary small">Bal: $@sale.Balance.ToString("N2")</div>
+                            </td>
+                            <td><span class="badge @badge">@sale.Status</span></td>
+                            <td>
+                                <details>
+                                    <summary class="small text-primary text-nowrap">@payments.Count payments</summary>
+                                    <div class="small mt-2">
+                                        @if (payments.Count == 0)
+                                        {
+                                            <span class="text-secondary">No payments recorded.</span>
+                                        }
+                                        else
+                                        {
+                                            <ul class="list-unstyled mb-0">
+                                                @foreach (var p in payments)
+                                                {
+                                                    <li class="border-bottom py-1">
+                                                        <strong>@p.Purpose</strong>: $@p.Amount.ToString("N2")
+                                                        <span class="badge @(p.Status == "Paid" ? "text-bg-success" : p.Status == "Overdue" ? "text-bg-danger" : "text-bg-secondary")">@p.Status</span>
+                                                        @if (p.DueDate.HasValue)
+                                                        {
+                                                            <div class="text-secondary">Due @p.DueDate.Value.ToString("dd MMM yyyy")@(p.PaymentDate.HasValue ? $" · Paid {p.PaymentDate.Value:dd MMM yyyy}" : "")</div>
+                                                        }
+                                                    </li>
+                                                }
+                                            </ul>
+                                        }
+                                    </div>
+                                </details>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

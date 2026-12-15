@@ -47,11 +47,11 @@ public sealed class DatabaseStore(IConfiguration configuration)
 
     public async Task<AccountRecord?> FindAccountAsync(string username, CancellationToken cancellationToken = default)
     {
-        const string sql = "SELECT User_ID,Username,First_Name,Last_Name,Email,Phone,Account_Status,Password FROM dbo.Users WHERE Username=@Username;";
+        const string sql = "SELECT User_ID,Username,First_Name,Last_Name,Email,Phone,Account_Status,Password FROM dbo.Users WHERE Username=@Username OR Email=@Username;";
         await using var connection = CreateConnection();
         await connection.OpenAsync(cancellationToken);
         await using var command = new SqlCommand(sql, connection);
-        command.Parameters.Add("@Username", SqlDbType.VarChar, 50).Value = username;
+        command.Parameters.Add("@Username", SqlDbType.VarChar, 255).Value = username;
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         if (!await reader.ReadAsync(cancellationToken)) return null;
         var userId = reader.GetInt32(0);

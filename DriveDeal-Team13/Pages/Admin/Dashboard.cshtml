@@ -1,0 +1,240 @@
+@page "/Admin/Dashboard"
+@model DriveDeal_Team13.Pages.Admin.DashboardModel
+@{ ViewData["Title"] = "Admin Dashboard"; }
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+        <h1 class="h2">Admin Dashboard</h1>
+        <p class="text-secondary mb-0">Showroom inventory, accounts, and assignment workload at a glance.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-primary" asp-page="/Admin/Cars">Manage Cars</a>
+        <a class="btn btn-outline-primary" asp-page="/Admin/InquiryAssignments">Assign Inquiries</a>
+    </div>
+</div>
+
+@if (Model.DatabaseError is not null)
+{
+    <div class="alert alert-danger" role="alert">@Model.DatabaseError</div>
+}
+else if (Model.Data is not null)
+{
+    var d = Model.Data;
+    var totalCars = d.AvailableCars + d.ReservedCars + d.SoldCars;
+
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl">
+            <div class="card h-100"><div class="card-body">
+                <div class="text-secondary small">Total Customers</div>
+                <div class="fs-3 fw-semibold">@d.TotalCustomers</div>
+                <small class="text-secondary">@d.ActiveCustomers active</small>
+            </div></div>
+        </div>
+        <div class="col-sm-6 col-xl">
+            <div class="card h-100"><div class="card-body">
+                <div class="text-secondary small">Sales Agents</div>
+                <div class="fs-3 fw-semibold">@d.TotalAgents</div>
+                <small class="text-secondary">@d.ActiveAgents active</small>
+            </div></div>
+        </div>
+        <div class="col-sm-6 col-xl">
+            <div class="card h-100"><div class="card-body">
+                <div class="text-secondary small">Available Cars</div>
+                <div class="fs-3 fw-semibold">@d.AvailableCars</div>
+                <small class="text-secondary">@d.ReservedCars reserved · @d.SoldCars sold</small>
+            </div></div>
+        </div>
+        <div class="col-sm-6 col-xl">
+            <div class="card h-100"><div class="card-body">
+                <div class="text-secondary small">Unassigned Inquiries</div>
+                <div class="fs-3 fw-semibold">@d.UnassignedInquiries</div>
+                <small class="text-secondary">@d.AssignedInquiries assigned · @d.RepliedInquiries replied</small>
+            </div></div>
+        </div>
+        <div class="col-sm-6 col-xl">
+            <div class="card h-100"><div class="card-body">
+                <div class="text-secondary small">Catalog</div>
+                <div class="fs-3 fw-semibold">@d.TotalBrands / @d.TotalModels</div>
+                <small class="text-secondary">Brands / Car models</small>
+            </div></div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <section class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header bg-white d-flex justify-content-between">
+                    <h2 class="h5 mb-0">Inventory by status</h2>
+                    <span class="text-secondary small">@totalCars vehicles</span>
+                </div>
+                <div class="card-body">
+                    <div class="chart-frame chart-short"><canvas id="inventoryStatusChart" role="img" aria-label="Vehicles by status"></canvas></div>
+                    <div class="small text-secondary mt-2">Available: @d.AvailableCars · Reserved: @d.ReservedCars · Sold: @d.SoldCars</div>
+                </div>
+            </div>
+        </section>
+        <section class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header bg-white d-flex justify-content-between">
+                    <h2 class="h5 mb-0">Inquiries pipeline</h2>
+                    <a asp-page="/Admin/InquiryAssignments">Manage</a>
+                </div>
+                <div class="card-body">
+                    <div class="chart-frame chart-short"><canvas id="inquiryStatusChart" role="img" aria-label="Inquiries by assignment status"></canvas></div>
+                </div>
+            </div>
+        </section>
+        <section class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header bg-white d-flex justify-content-between">
+                    <h2 class="h5 mb-0">Top brands in inventory</h2>
+                    <a asp-page="/Admin/Brands">All brands</a>
+                </div>
+                <div class="card-body">
+                    <div class="chart-frame chart-short"><canvas id="brandsChart" role="img" aria-label="Cars by brand"></canvas></div>
+                </div>
+            </div>
+        </section>
+        <section class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header bg-white d-flex justify-content-between">
+                    <h2 class="h5 mb-0">Monthly showroom sales</h2>
+                    <a asp-page="/Admin/SalesOverview">Sales overview</a>
+                </div>
+                <div class="card-body">
+                    <div class="chart-frame chart-short"><canvas id="monthlySalesChart" role="img" aria-label="Monthly showroom sales revenue"></canvas></div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <section class="col-lg-5">
+            <div class="card h-100">
+                <div class="card-header bg-white"><h2 class="h5 mb-0">Needs attention</h2></div>
+                <div class="list-group list-group-flush">
+                    <a class="list-group-item list-group-item-action d-flex justify-content-between" asp-page="/Admin/InquiryAssignments" asp-route-status="Unassigned">
+                        <span>@d.UnassignedInquiries unassigned inquiries waiting for an agent</span><span>→</span>
+                    </a>
+                    <a class="list-group-item list-group-item-action d-flex justify-content-between" asp-page="/Admin/Cars" asp-route-status="Available">
+                        <span>@d.AvailableCars available vehicles ready for inspection &amp; sale</span><span>→</span>
+                    </a>
+                    <a class="list-group-item list-group-item-action d-flex justify-content-between" asp-page="/Admin/SalesOverview" asp-route-status="Reserved">
+                        <span>@d.ActiveReservations active reservations on record</span><span>→</span>
+                    </a>
+                    <a class="list-group-item list-group-item-action d-flex justify-content-between" asp-page="/Admin/CustomerAssignments">
+                        <span>Manage @d.TotalCustomers customer-to-agent assignments</span><span>→</span>
+                    </a>
+                    <a class="list-group-item list-group-item-action d-flex justify-content-between" asp-page="/Admin/Accounts">
+                        <span>@(d.TotalCustomers - d.ActiveCustomers + d.TotalAgents - d.ActiveAgents) suspended customer/agent accounts</span><span>→</span>
+                    </a>
+                </div>
+            </div>
+        </section>
+        <section class="col-lg-7">
+            <div class="card h-100">
+                <div class="card-header bg-white d-flex justify-content-between">
+                    <h2 class="h5 mb-0">Unassigned inquiries</h2>
+                    <a asp-page="/Admin/InquiryAssignments" asp-route-status="Unassigned">View all</a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-striped align-middle mb-0">
+                        <thead><tr><th>Date</th><th>Sender</th><th>Vehicle</th><th>Message</th></tr></thead>
+                        <tbody>
+                            @if (d.RecentUnassignedInquiries.Count == 0)
+                            {
+                                <tr><td colspan="4" class="text-center text-secondary py-4">All inquiries are assigned.</td></tr>
+                            }
+                            else
+                            {
+                                @foreach (var inq in d.RecentUnassignedInquiries)
+                                {
+                                    <tr>
+                                        <td class="text-nowrap">@inq.DateSent.ToString("dd MMM")</td>
+                                        <td>@inq.SenderName <span class="badge text-bg-light border">@inq.SenderType</span></td>
+                                        <td>@inq.CarLabel</td>
+                                        <td>@inq.Message</td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <section class="card">
+        <div class="card-header bg-white d-flex justify-content-between">
+            <h2 class="h5 mb-0">Recent showroom sales</h2>
+            <a asp-page="/Admin/SalesOverview">Full overview</a>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-striped align-middle mb-0">
+                <thead><tr><th>Date</th><th>Vehicle</th><th>Customer</th><th>Sales agent</th><th>Final price</th><th>Payment</th><th>Status</th></tr></thead>
+                <tbody>
+                    @if (d.RecentSales.Count == 0)
+                    {
+                        <tr><td colspan="7" class="text-center text-secondary py-4">No sales are recorded yet.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var sale in d.RecentSales)
+                        {
+                            <tr>
+                                <td>@sale.DateLabel</td>
+                                <td>@sale.Vehicle</td>
+                                <td>@sale.CustomerName</td>
+                                <td>@sale.AgentName</td>
+                                <td>$@sale.FinalPrice.ToString("N0")</td>
+                                <td>@sale.PaymentType</td>
+                                <td><span class="badge @(sale.Status == "Completed" ? "text-bg-success" : sale.Status == "Reserved" ? "text-bg-warning" : "text-bg-primary")">@sale.Status</span></td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <script id="admin-dashboard-data" type="application/json">@Html.Raw(d.ChartData)</script>
+    @section Scripts {
+        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+        <script>
+            (() => {
+                const node = document.getElementById('admin-dashboard-data');
+                if (!node || typeof Chart === 'undefined') return;
+                const data = JSON.parse(node.textContent || '{}');
+                const ink = '#25231f';
+                const accent = '#a74432';
+                const mid = '#8d8880';
+                const neutral = '#c9c3b7';
+                const slate = '#536b85';
+
+                new Chart(document.getElementById('inventoryStatusChart'), {
+                    type: 'doughnut',
+                    data: { labels: ['Available', 'Reserved', 'Sold'], datasets: [{ data: data.inventory, backgroundColor: [slate, mid, accent], borderWidth: 2 }] },
+                    options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { position: 'bottom' } } }
+                });
+
+                new Chart(document.getElementById('inquiryStatusChart'), {
+                    type: 'bar',
+                    data: { labels: ['Unassigned', 'Assigned', 'Replied'], datasets: [{ label: 'Inquiries', data: data.inquiries, backgroundColor: [accent, mid, slate], maxBarThickness: 40 }] },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+                });
+
+                new Chart(document.getElementById('brandsChart'), {
+                    type: 'bar',
+                    data: { labels: data.brandNames, datasets: [{ label: 'Cars', data: data.brandCounts, backgroundColor: ink, maxBarThickness: 32 }] },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+                });
+
+                new Chart(document.getElementById('monthlySalesChart'), {
+                    type: 'line',
+                    data: { labels: data.months, datasets: [{ label: 'Sales ($)', data: data.monthlyRevenue, borderColor: slate, backgroundColor: 'transparent', tension: 0.2, borderWidth: 2 }] },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+                });
+            })();
+        </script>
+    }
+}

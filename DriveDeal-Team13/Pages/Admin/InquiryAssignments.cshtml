@@ -1,0 +1,158 @@
+@page "/Admin/InquiryAssignments"
+@model DriveDeal_Team13.Pages.Admin.InquiryAssignmentsModel
+@{ ViewData["Title"] = "Assign Inquiries"; }
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+        <h1 class="h2">Assign Inquiries to Sales Agents</h1>
+        <p class="text-secondary mb-0">Route customer and guest inquiries to active sales agents and monitor replies.</p>
+    </div>
+    <a class="btn btn-outline-primary" asp-page="/Admin/InquiryAssignments" asp-route-status="Unassigned">Show Unassigned (@Model.UnassignedCount)</a>
+</div>
+
+@if (TempData["Notice"] is string notice) { <div class="alert alert-success" role="status">@notice</div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+@if (Model.DatabaseError is not null) { <div class="alert alert-danger" role="alert">@Model.DatabaseError</div> }
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Unassigned</div><div class="fs-3 fw-semibold">@Model.UnassignedCount</div><small class="text-secondary">Needs agent routing</small></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Assigned</div><div class="fs-3 fw-semibold">@Model.AssignedCount</div><small class="text-secondary">Awaiting agent reply</small></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Replied</div><div class="fs-3 fw-semibold">@Model.RepliedCount</div><small class="text-secondary">Answered by agents</small></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Total Inquiries</div><div class="fs-3 fw-semibold">@Model.TotalCount</div><small class="text-secondary">Customers and guests</small></div></div></div>
+</div>
+
+<form method="get" class="card card-body mb-4">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-3">
+            <label asp-for="Search" class="form-label">Search sender, vehicle, or message</label>
+            <input asp-for="Search" class="form-control" placeholder="Search inquiries..." />
+        </div>
+        <div class="col-md-2">
+            <label asp-for="Status" class="form-label">Status</label>
+            <select asp-for="Status" class="form-select">
+                <option value="All">All</option>
+                <option value="Unassigned">Unassigned</option>
+                <option value="Assigned">Assigned</option>
+                <option value="Replied">Replied</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label asp-for="SenderType" class="form-label">Sender type</label>
+            <select asp-for="SenderType" class="form-select">
+                <option value="All">All</option>
+                <option value="Customer">Customer</option>
+                <option value="Guest">Guest</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label asp-for="AgentFilter" class="form-label">Assigned agent</label>
+            <select asp-for="AgentFilter" class="form-select">
+                <option value="">All agents</option>
+                @foreach (var a in Model.AllAgents)
+                {
+                    <option value="@a.Id">@a.Label</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button class="btn btn-outline-primary w-100" type="submit">Filter</button>
+            <a class="btn btn-outline-secondary" asp-page="/Admin/InquiryAssignments">Reset</a>
+        </div>
+    </div>
+</form>
+
+<section class="card">
+    <div class="card-header bg-white d-flex justify-content-between">
+        <h2 class="h5 mb-0">Inquiries</h2>
+        <span class="text-secondary small">@Model.Inquiries.Count shown</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-striped align-middle mb-0">
+            <thead>
+                <tr><th>ID</th><th>Date</th><th>Sender</th><th>Vehicle &amp; Message</th><th>Status</th><th>Assigned Agent</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+                @if (Model.Inquiries.Count == 0)
+                {
+                    <tr><td colspan="7" class="text-center text-secondary py-4">No matching inquiries found.</td></tr>
+                }
+                else
+                {
+                    @foreach (var inq in Model.Inquiries)
+                    {
+                        var badge = inq.Status switch
+                        {
+                            "Replied" => "text-bg-success",
+                            "Assigned" => "text-bg-primary",
+                            _ => "text-bg-warning"
+                        };
+                        <tr>
+                            <td>@inq.Id</td>
+                            <td class="text-nowrap">@inq.DateSent.ToString("dd MMM yyyy")</td>
+                            <td>
+                                <div class="fw-medium">@inq.SenderName</div>
+                                <small class="text-secondary">@inq.SenderType · @inq.SenderEmail</small>
+                            </td>
+                            <td style="max-width: 340px;">
+                                <div class="small text-secondary">@inq.CarLabel</div>
+                                <div>@inq.Message</div>
+                                @if (!string.IsNullOrWhiteSpace(inq.Reply))
+                                {
+                                    <details class="mt-1">
+                                        <summary class="small text-primary">View reply</summary>
+                                        <div class="small border rounded p-2 mt-1 bg-white">@inq.Reply</div>
+                                    </details>
+                                }
+                            </td>
+                            <td><span class="badge @badge">@inq.Status</span></td>
+                            <td>
+                                <div>@inq.AgentName</div>
+                                @if (inq.AssignedByAdmin != "—")
+                                {
+                                    <small class="text-secondary">by @inq.AssignedByAdmin</small>
+                                }
+                            </td>
+                            <td>
+                                @if (inq.Status == "Replied")
+                                {
+                                    <span class="text-secondary small">Completed</span>
+                                }
+                                else
+                                {
+                                    <div class="d-flex flex-column gap-1">
+                                        <form method="post" asp-page-handler="Assign" class="d-flex gap-1">
+                                            <input type="hidden" name="inquiryId" value="@inq.Id" />
+                                            <input type="hidden" name="Status" value="@Model.Status" />
+                                            <input type="hidden" name="SenderType" value="@Model.SenderType" />
+                                            <input type="hidden" name="AgentFilter" value="@Model.AgentFilter" />
+                                            <input type="hidden" name="Search" value="@Model.Search" />
+                                            <select name="agentId" class="form-select form-select-sm" style="min-width: 150px;" required>
+                                                <option value="0">Choose agent…</option>
+                                                @foreach (var opt in Model.ActiveAgents)
+                                                {
+                                                    <option value="@opt.Id" selected="@(opt.Id == inq.AgentId)">@opt.Label</option>
+                                                }
+                                            </select>
+                                            <button class="btn btn-sm btn-primary text-nowrap" type="submit">@(inq.AgentId.HasValue ? "Reassign" : "Assign")</button>
+                                        </form>
+                                        @if (inq.AgentId.HasValue)
+                                        {
+                                            <form method="post" asp-page-handler="Unassign">
+                                                <input type="hidden" name="inquiryId" value="@inq.Id" />
+                                                <input type="hidden" name="Status" value="@Model.Status" />
+                                                <input type="hidden" name="SenderType" value="@Model.SenderType" />
+                                                <input type="hidden" name="AgentFilter" value="@Model.AgentFilter" />
+                                                <input type="hidden" name="Search" value="@Model.Search" />
+                                                <button class="btn btn-sm btn-outline-secondary w-100" type="submit">Unassign</button>
+                                            </form>
+                                        }
+                                    </div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
