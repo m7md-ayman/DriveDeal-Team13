@@ -509,12 +509,12 @@ public sealed class DatabaseStore
             "Cars" => "SELECT Car_ID,Chassis_Number FROM dbo.Car ORDER BY Car_ID;",
             "Guests" => "SELECT Guest_ID,Guest_Name FROM dbo.Guest ORDER BY Guest_Name;",
             "Sales" => "SELECT Sale_ID,CONCAT('Sale ',Sale_ID) FROM dbo.Sale ORDER BY Sale_ID DESC;",
-            "CarStatus" => "SELECT DISTINCT Status,Status FROM dbo.Car ORDER BY Status;",
-            "InquiryStatus" => "SELECT DISTINCT Status,Status FROM dbo.Inquiry ORDER BY Status;",
-            "TestDriveStatus" => "SELECT DISTINCT Status,Status FROM dbo.Test_Drive ORDER BY Status;",
-            "SaleStatus" => "SELECT DISTINCT Status,Status FROM dbo.Sale ORDER BY Status;",
-            "PaymentStatus" => "SELECT DISTINCT Status,Status FROM dbo.Payment ORDER BY Status;",
-            "PaymentType" => "SELECT DISTINCT Payment_Type,Payment_Type FROM dbo.Sale ORDER BY Payment_Type;",
+            "CarStatus" => "SELECT DISTINCT Status,Status FROM dbo.Car ORDER BY 1;",
+            "InquiryStatus" => "SELECT DISTINCT Status,Status FROM dbo.Inquiry ORDER BY 1;",
+            "TestDriveStatus" => "SELECT DISTINCT Status,Status FROM dbo.Test_Drive ORDER BY 1;",
+            "SaleStatus" => "SELECT DISTINCT Status,Status FROM dbo.Sale ORDER BY 1;",
+            "PaymentStatus" => "SELECT DISTINCT Status,Status FROM dbo.Payment ORDER BY 1;",
+            "PaymentType" => "SELECT DISTINCT Payment_Type,Payment_Type FROM dbo.Sale ORDER BY 1;",
             _ => throw new ArgumentOutOfRangeException(nameof(source))
         };
         var results = new List<RecordOption>();

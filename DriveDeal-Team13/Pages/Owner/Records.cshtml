@@ -30,10 +30,10 @@
 <form method="get" class="card card-body mb-4">
     <label for="entity" class="form-label">Record type</label>
     <div class="d-flex gap-2">
-        <select id="entity" name="entity" class="form-select">
+        <select asp-for="Entity" class="form-select">
             @foreach (var entity in Model.Entities)
             {
-                <option value="@entity" selected="@(entity == Model.Entity)">@entity</option>
+                <option value="@entity">@entity</option>
             }
         </select>
         <button class="btn btn-outline-primary" type="submit">Show</button>
@@ -90,7 +90,8 @@
                                 }
                                 else if (field.Options is not null && Model.Options.TryGetValue(field.Options, out var options))
                                 {
-                                    <td>@options.FirstOrDefault(x => x.Value == row.Values[i])?.Label (@row.Values[i])</td>
+                                    var optionLabel = options.FirstOrDefault(x => x.Value == row.Values[i])?.Label;
+                                    <td>@(optionLabel is null || optionLabel == row.Values[i] ? row.Values[i] : $"{optionLabel} ({row.Values[i]})")</td>
                                 }
                                 else
                                 {

@@ -7,10 +7,12 @@ namespace DriveDeal_Team13.Pages.Owner;
 public sealed class RecordsModel : OwnerPageModel
 {
     private readonly DatabaseStore store;
+    private readonly ILogger<RecordsModel> logger;
 
-    public RecordsModel(DatabaseStore databaseStore)
+    public RecordsModel(DatabaseStore databaseStore, ILogger<RecordsModel> pageLogger)
     {
         store = databaseStore;
+        logger = pageLogger;
     }
 
     [BindProperty(SupportsGet = true)] public string Entity { get; set; } = "Customers";
@@ -37,7 +39,11 @@ public sealed class RecordsModel : OwnerPageModel
                 if (values.Count > 0) { Input = values.ToList(); RecordId = edit.Value; IsEdit = true; }
             }
         }
-        catch { SetDatabaseError(); }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Failed to load {Entity} database records.", Entity);
+            SetDatabaseError();
+        }
     }
 
     public IActionResult OnPostSave()
