@@ -33,8 +33,6 @@ else
                 @if (accountRole == "Owner")
                 {
                 <a class="nav-link @(currentPath.Contains("dashboard") ? "active" : "")" asp-page="/Owner/Dashboard">Overview</a>
-                <a class="nav-link @(currentPath.Contains("admins") ? "active" : "")" asp-page="/Owner/Admins">Administrators</a>
-                <a class="nav-link @(currentPath.Contains("salesagents") ? "active" : "")" asp-page="/Owner/SalesAgents">Sales agents</a>
                 <a class="nav-link @(currentPath.Contains("records") ? "active" : "")" asp-page="/Owner/Records" asp-route-entity="Customers">Database records</a>
                 <a class="nav-link @(currentPath.Contains("salesrevenue") ? "active" : "")" asp-page="/Owner/SalesRevenue">Sales &amp; revenue</a>
                 <a class="nav-link @(currentPath.Contains("profile") ? "active" : "")" asp-page="/Owner/Profile">Profile</a>
