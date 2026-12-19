@@ -78,8 +78,8 @@ public class InquiriesModel : PageModel
         }
 
         const string insertSql = @"
-            INSERT INTO dbo.Inquiry (Inquiry_ID, Message, Reply, Date_Sent, Status, Guest_ID, Agent_ID, Admin_Id, Customer_ID, Car_ID)
-            VALUES (@InquiryId, @Message, NULL, @DateSent, @Status, NULL, NULL, NULL, @CustomerId, @CarId)";
+            INSERT INTO dbo.Inquiry (Inquiry_ID, Message, Date_Sent, Status, Guest_ID, Customer_ID, Car_ID)
+            VALUES (@InquiryId, @Message, @DateSent, @Status, NULL, @CustomerId, @CarId)";
 
         await using (var insertCommand = new SqlCommand(insertSql, conn))
         {
@@ -135,11 +135,12 @@ public class InquiriesModel : PageModel
         await connection.OpenAsync();
 
         const string inquiriesSql = @"
-            SELECT i.Inquiry_ID, i.Date_Sent, i.Message, i.Status, i.Reply,
+            SELECT i.Inquiry_ID, i.Date_Sent, i.Message, i.Status, ir.Reply,
                    CASE WHEN c.Car_ID IS NULL THEN 'General inquiry'
                         ELSE CONCAT(c.Manufacturing_Year, ' ', cm.Model_Name)
                    END AS Car
             FROM dbo.Inquiry i
+            LEFT JOIN dbo.Inquiry_Reply ir ON ir.Inquiry_ID = i.Inquiry_ID
             LEFT JOIN dbo.Car c ON c.Car_ID = i.Car_ID
             LEFT JOIN dbo.Car_Model cm ON cm.Model_ID = c.Model_ID
             WHERE i.Customer_ID = @CustomerId
