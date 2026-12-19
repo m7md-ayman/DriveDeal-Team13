@@ -120,7 +120,14 @@ public class TestDrivesModel : PageModel
 
             const string insertSql = @"
                 INSERT INTO dbo.Test_Drive (Test_Drive_ID, Test_Date, Test_Time, Status, Customer_ID, Car_ID, Agent_ID)
-                VALUES (@Id, @Date, @Time, @Status, @CustomerId, @CarId, NULL)";
+                SELECT @Id, @Date, @Time, @Status, @CustomerId, @CarId,
+                    COALESCE(
+                        (SELECT ca.Agent_ID FROM dbo.Customer_Assignment ca JOIN dbo.Users u ON u.User_ID = ca.Agent_ID
+                         WHERE ca.Customer_ID = @CustomerId AND u.Account_Status = 'Active'),
+                        (SELECT TOP (1) sa.Agent_ID FROM dbo.Sales_Agent sa JOIN dbo.Users u ON u.User_ID = sa.Agent_ID
+                         WHERE u.Account_Status = 'Active' ORDER BY sa.Agent_ID))
+                WHERE EXISTS (SELECT 1 FROM dbo.Sales_Agent sa JOIN dbo.Users u ON u.User_ID = sa.Agent_ID
+                              WHERE u.Account_Status = 'Active')";
 
             await using (var insertCmd = new SqlCommand(insertSql, conn))
             {
@@ -130,7 +137,12 @@ public class TestDrivesModel : PageModel
                 insertCmd.Parameters.AddWithValue("@Status", "Pending");
                 insertCmd.Parameters.AddWithValue("@CustomerId", CustomerId);
                 insertCmd.Parameters.AddWithValue("@CarId", NewTestDrive.CarId!.Value);
-                await insertCmd.ExecuteNonQueryAsync();
+                if (await insertCmd.ExecuteNonQueryAsync() == 0)
+                {
+                    ErrorMessage = "No active sales agent is available at the moment.";
+                    await LoadPageDataAsync();
+                    return Page();
+                }
             }
 
             Message = "Your test drive request was submitted. An agent will confirm it soon.";

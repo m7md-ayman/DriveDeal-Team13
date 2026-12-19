@@ -6,42 +6,81 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace DriveDeal_Team13.Pages;
 
-public sealed class LoginModel(DatabaseStore store) : PageModel
+public sealed class LoginModel : PageModel
 {
-    [BindProperty, Required, StringLength(50)] public string Username { get; set; } = "";
-    [BindProperty, Required, DataType(DataType.Password)] public string Password { get; set; } = "";
+    private readonly DatabaseStore store;
+
+    public LoginModel(DatabaseStore databaseStore)
+    {
+        store = databaseStore;
+    }
+
+    [BindProperty]
+    [Required]
+    [StringLength(50)]
+    public string Username { get; set; } = "";
+
+    [BindProperty]
+    [Required]
+    [DataType(DataType.Password)]
+    public string Password { get; set; } = "";
+
     public string? ErrorMessage { get; private set; }
     public string? DatabaseError { get; private set; }
     public int CarsSold { get; private set; }
     public decimal Revenue { get; private set; }
 
-    public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
+    public IActionResult OnGet()
     {
-        if (HttpContext.Session.GetString("UserRole") == "Owner") return RedirectToPage("/Owner/Dashboard");
-        if (HttpContext.Session.GetString("UserRole") == "Admin")
+        string? role = HttpContext.Session.GetString("UserRole");
+        if (role == "Owner")
+        {
+            return RedirectToPage("/Owner/Dashboard");
+        }
+        else if (role == "Admin")
+        {
             return RedirectToPage("/Admin/Dashboard");
-        if (HttpContext.Session.GetString("UserRole") == "Sales_Agent")
+        }
+        else if (role == "Sales_Agent")
+        {
             return RedirectToPage("/Agent/Dashboard");
-
-        if (HttpContext.Session.GetString("UserRole") == "Customer")
+        }
+        else if (role == "Customer")
+        {
             return RedirectToPage("/AccountWelcome");
-        try { var summary = await store.GetLoginSummaryAsync(cancellationToken); CarsSold = summary.CarsSold; Revenue = summary.Revenue; }
-        catch { DatabaseError = "DriveDeal could not connect to the Test database. Check the connection settings and SQL Server availability, then try again."; }
+        }
+
+        try
+        {
+            LoginSummary summary = store.GetLoginSummary();
+            CarsSold = summary.CarsSold;
+            Revenue = summary.Revenue;
+        }
+        catch
+        {
+            DatabaseError = "DriveDeal could not connect to the Test database. Check the connection settings and SQL Server availability, then try again.";
+        }
+
         return Page();
     }
 
-    public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
+    public IActionResult OnPost()
     {
-        if (!ModelState.IsValid) return Page();
+        if (!ModelState.IsValid)
+        {
+            return Page();
+        }
+
         try
         {
-            var account = await store.FindAccountAsync(Username.Trim(), cancellationToken);
-            if (account?.Status == "Suspended")
+            AccountRecord? account = store.FindAccount(Username.Trim());
+            if (account != null && account.Status == "Suspended")
             {
                 ErrorMessage = "This account is suspended.";
                 return Page();
             }
-            if (account is null || account.Status != "Active" || string.IsNullOrEmpty(account.Role) || !PasswordMatches(account))
+
+            if (account == null || account.Status != "Active" || string.IsNullOrEmpty(account.Role) || !PasswordMatches(account))
             {
                 ErrorMessage = "Those details did not match an active account.";
                 return Page();
@@ -51,16 +90,23 @@ public sealed class LoginModel(DatabaseStore store) : PageModel
             HttpContext.Session.SetString("UserName", account.FullName);
             HttpContext.Session.SetString("Username", account.Username);
             HttpContext.Session.SetString("UserRole", account.Role);
+
             if (account.Role == "Owner")
+            {
                 return RedirectToPage("/Owner/Dashboard");
-
-            if (account.Role == "Admin")
+            }
+            else if (account.Role == "Admin")
+            {
                 return RedirectToPage("/Admin/Dashboard");
-
-            if (account.Role == "Sales_Agent")
+            }
+            else if (account.Role == "Sales_Agent")
+            {
                 return RedirectToPage("/Agent/Dashboard");
-
-            return RedirectToPage("/AccountWelcome");
+            }
+            else
+            {
+                return RedirectToPage("/AccountWelcome");
+            }
         }
         catch
         {
@@ -73,10 +119,13 @@ public sealed class LoginModel(DatabaseStore store) : PageModel
     {
         try
         {
-            return CryptographicOperations.FixedTimeEquals(
-                Convert.FromHexString(DatabaseStore.HashPassword(account.Username, Password)),
-                Convert.FromHexString(account.PasswordHash));
+            byte[] enteredPassword = Convert.FromHexString(DatabaseStore.HashPassword(account.Username, Password));
+            byte[] storedPassword = Convert.FromHexString(account.PasswordHash);
+            return CryptographicOperations.FixedTimeEquals(enteredPassword, storedPassword);
         }
-        catch (FormatException) { return false; }
+        catch (FormatException)
+        {
+            return false;
+        }
     }
 }

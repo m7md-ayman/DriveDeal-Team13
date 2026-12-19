@@ -4,94 +4,244 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace DriveDeal_Team13.Pages.Owner;
 
-public sealed class RecordsModel(DatabaseStore store) : OwnerPageModel
+public sealed class RecordsModel : OwnerPageModel
 {
-    [BindProperty(SupportsGet = true)] public string Entity { get; set; } = "Customers";
-    [BindProperty] public int RecordId { get; set; }
-    [BindProperty] public bool IsEdit { get; set; }
-    [BindProperty] public List<string> Input { get; set; } = [];
-    [BindProperty, DataType(DataType.Password)] public string Password { get; set; } = "";
+    private readonly DatabaseStore store;
+    private readonly ILogger<RecordsModel> logger;
+
+    public RecordsModel(DatabaseStore databaseStore, ILogger<RecordsModel> pageLogger)
+    {
+        store = databaseStore;
+        logger = pageLogger;
+    }
+
+    [BindProperty(SupportsGet = true)]
+    public string Entity { get; set; } = "Customers";
+
+    [BindProperty]
+    public int RecordId { get; set; }
+
+    [BindProperty]
+    public bool IsEdit { get; set; }
+
+    [BindProperty]
+    public List<string> Input { get; set; } = new List<string>();
+
+    [BindProperty]
+    [DataType(DataType.Password)]
+    public string Password { get; set; } = "";
+
     public IReadOnlyList<string> Entities { get; } = DatabaseStore.GetRecordTypes();
-    public IReadOnlyList<RecordField> Fields { get; private set; } = [];
-    public IReadOnlyList<RecordListItem> Rows { get; private set; } = [];
-    public Dictionary<string, IReadOnlyList<RecordOption>> Options { get; private set; } = [];
+    public IReadOnlyList<RecordField> Fields { get; private set; } = new List<RecordField>();
+    public IReadOnlyList<RecordListItem> Rows { get; private set; } = new List<RecordListItem>();
+    public Dictionary<string, IReadOnlyList<RecordOption>> Options { get; private set; } = new Dictionary<string, IReadOnlyList<RecordOption>>();
     public string? Message { get; private set; }
     public string? Error { get; private set; }
 
-    public async Task OnGetAsync(int? edit, CancellationToken cancellationToken)
+    public void OnGet(int? edit)
     {
-        if (!Entities.Contains(Entity)) Entity = "Customers";
+        if (!Entities.Contains(Entity))
+        {
+            Entity = "Customers";
+        }
+
         try
         {
-            await LoadAsync(cancellationToken);
+            Load();
             if (edit.HasValue)
             {
-                var values = await store.GetRecordAsync(Entity, edit.Value, cancellationToken);
-                if (values.Count > 0) { Input = values.ToList(); RecordId = edit.Value; IsEdit = true; }
+                IReadOnlyList<string> values = store.GetRecord(Entity, edit.Value);
+                if (values.Count > 0)
+                {
+                    Input = new List<string>();
+                    foreach (string value in values)
+                    {
+                        Input.Add(value);
+                    }
+
+                    RecordId = edit.Value;
+                    IsEdit = true;
+                }
             }
         }
-        catch { SetDatabaseError(); }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Failed to load {Entity} database records.", Entity);
+            SetDatabaseError();
+        }
     }
 
-    public async Task<IActionResult> OnPostSaveAsync(CancellationToken cancellationToken)
+    public IActionResult OnPostSave()
     {
-        if (!Entities.Contains(Entity)) { Entity = "Customers"; SetDatabaseError(); await LoadAsync(cancellationToken); return Page(); }
-        Fields = DatabaseStore.GetRecordFields(Entity);
-        var editableFields = Fields.Where(field => field.Type != "status").ToList();
-        if (Input.Count != editableFields.Count) { SetDatabaseError(); await LoadAsync(cancellationToken); return Page(); }
-        for (var i = 0; i < editableFields.Count; i++)
+        if (!Entities.Contains(Entity))
         {
-            if (!editableFields[i].Nullable && string.IsNullOrWhiteSpace(Input[i]) && !(Entity == "Customers" && editableFields[i].Name == "Phone"))
-                ModelState.AddModelError($"Input[{i}]", $"{editableFields[i].Label} is required.");
+            Entity = "Customers";
+            SetDatabaseError();
+            Load();
+            return Page();
         }
-        if (Entity == "Customers" && !IsEdit && string.IsNullOrWhiteSpace(Password)) ModelState.AddModelError(nameof(Password), "Password is required for a new customer.");
-        if (!ModelState.IsValid) { await LoadAsync(cancellationToken); return Page(); }
+
+        Fields = DatabaseStore.GetRecordFields(Entity);
+        List<RecordField> editableFields = new List<RecordField>();
+        foreach (RecordField field in Fields)
+        {
+            if (field.Type != "status")
+            {
+                editableFields.Add(field);
+            }
+        }
+
+        if (Input.Count != editableFields.Count)
+        {
+            SetDatabaseError();
+            Load();
+            return Page();
+        }
+
+        for (int i = 0; i < editableFields.Count; i++)
+        {
+            bool phoneCanBeEmpty = Entity == "Customers" && editableFields[i].Name == "Phone";
+            if (!editableFields[i].Nullable && string.IsNullOrWhiteSpace(Input[i]) && !phoneCanBeEmpty)
+            {
+                ModelState.AddModelError("Input[" + i + "]", editableFields[i].Label + " is required.");
+            }
+        }
+
+        if (Entity == "Customers" && !IsEdit && string.IsNullOrWhiteSpace(Password))
+        {
+            ModelState.AddModelError(nameof(Password), "Password is required for a new customer.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            Load();
+            return Page();
+        }
+
         try
         {
-            await store.SaveRecordAsync(Entity, RecordId, Input, Password, UserId, IsEdit, cancellationToken);
-            TempData["Notice"] = IsEdit ? "Record updated." : "Record created.";
+            store.SaveRecord(Entity, RecordId, Input, Password, UserId, IsEdit);
+            if (IsEdit)
+            {
+                TempData["Notice"] = "Record updated.";
+            }
+            else
+            {
+                TempData["Notice"] = "Record created.";
+            }
+
             return RedirectToPage(new { entity = Entity });
         }
-        catch (InvalidOperationException ex) { ModelState.AddModelError(string.Empty, ex.Message); await LoadAsync(cancellationToken); return Page(); }
-        catch { ModelState.AddModelError(string.Empty, "The record could not be saved. Check required fields, unique values, and related records."); await LoadAsync(cancellationToken); return Page(); }
+        catch (InvalidOperationException exception)
+        {
+            ModelState.AddModelError(string.Empty, exception.Message);
+            Load();
+            return Page();
+        }
+        catch
+        {
+            ModelState.AddModelError(string.Empty, "The record could not be saved. Check required fields, unique values, and related records.");
+            Load();
+            return Page();
+        }
     }
 
-    public async Task<IActionResult> OnPostDeleteAsync(CancellationToken cancellationToken)
+    public IActionResult OnPostDelete()
     {
-        if (!Entities.Contains(Entity)) return RedirectToPage();
+        if (!Entities.Contains(Entity))
+        {
+            return RedirectToPage();
+        }
+
         try
         {
-            await store.DeleteRecordAsync(Entity, RecordId, cancellationToken);
+            store.DeleteRecord(Entity, RecordId);
             TempData["Notice"] = "Record deleted.";
         }
-        catch { TempData["RecordError"] = "This record cannot be deleted while another record refers to it."; }
+        catch
+        {
+            TempData["RecordError"] = "This record cannot be deleted while another record refers to it.";
+        }
+
         return RedirectToPage(new { entity = Entity });
     }
 
-    public async Task<IActionResult> OnPostToggleCustomerStatusAsync(CancellationToken cancellationToken)
+    public IActionResult OnPostToggleCustomerStatus()
     {
+        bool changed = false;
         try
         {
-            var changed = Entity switch
+            if (Entity == "Administrators")
             {
-                "Administrators" => await store.ToggleAdminAccountStatusAsync(RecordId, UserId, cancellationToken),
-                "Sales agents" => await store.ToggleAgentAccountStatusAsync(RecordId, UserId, cancellationToken),
-                "Customers" => await store.ToggleCustomerStatusAsync(RecordId, UserId, cancellationToken),
-                _ => false
-            };
-            if (!changed) TempData["RecordError"] = "Account status was not changed.";
-            else TempData["Notice"] = "Account status updated.";
+                changed = store.ToggleAdminAccountStatus(RecordId, UserId);
+            }
+            else if (Entity == "Sales agents")
+            {
+                changed = store.ToggleAgentAccountStatus(RecordId, UserId);
+            }
+            else if (Entity == "Customers")
+            {
+                changed = store.ToggleCustomerStatus(RecordId, UserId);
+            }
+
+            if (!changed)
+            {
+                TempData["RecordError"] = "Account status was not changed.";
+            }
+            else
+            {
+                TempData["Notice"] = "Account status updated.";
+            }
         }
-        catch { TempData["RecordError"] = "Account status could not be changed in Test."; }
-        return RedirectToPage(new { entity = Entities.Contains(Entity) ? Entity : "Customers" });
+        catch
+        {
+            TempData["RecordError"] = "Account status could not be changed in Test.";
+        }
+
+        string redirectEntity = Entity;
+        if (!Entities.Contains(Entity))
+        {
+            redirectEntity = "Customers";
+        }
+
+        return RedirectToPage(new { entity = redirectEntity });
     }
 
-    private async Task LoadAsync(CancellationToken cancellationToken)
+    private void Load()
     {
         Fields = DatabaseStore.GetRecordFields(Entity);
-        var optionSources = Fields.Where(field => field.Options is not null).Select(field => field.Options!).Distinct().ToList();
-        foreach (var source in optionSources) Options[source] = await store.GetRecordOptionsAsync(source, cancellationToken);
-        Rows = await store.GetRecordRowsAsync(Entity, cancellationToken);
-        if (Input.Count != Fields.Count(field => field.Type != "status")) Input = Enumerable.Repeat("", Fields.Count(field => field.Type != "status")).ToList();
+        List<string> optionSources = new List<string>();
+        foreach (RecordField field in Fields)
+        {
+            if (field.Options != null && !optionSources.Contains(field.Options))
+            {
+                optionSources.Add(field.Options);
+            }
+        }
+
+        foreach (string source in optionSources)
+        {
+            Options[source] = store.GetRecordOptions(source);
+        }
+
+        Rows = store.GetRecordRows(Entity);
+
+        int editableFieldCount = 0;
+        foreach (RecordField field in Fields)
+        {
+            if (field.Type != "status")
+            {
+                editableFieldCount++;
+            }
+        }
+
+        if (Input.Count != editableFieldCount)
+        {
+            Input = new List<string>();
+            for (int i = 0; i < editableFieldCount; i++)
+            {
+                Input.Add("");
+            }
+        }
     }
 }

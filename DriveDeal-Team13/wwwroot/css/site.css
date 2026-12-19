@@ -26,3 +26,24 @@ html, body { min-height: 100%; }
     .sidebar-bottom { padding-top: .25rem !important; }
     .sidebar-bottom p { display: none; }
 }
+
+/* Owner workspace uses the same Bootstrap surfaces as Admin and Agent. */
+.dd-owner-shell .main-column { min-width: 0; background: #f8f9fa; }
+.dd-owner-content { flex: 1 0 auto; }
+.dd-owner-content .card { border-color: #dee2e6; }
+.dd-owner-content .card-header { border-bottom-color: #dee2e6; }
+
+/* Auth rows sit inside a full-width Bootstrap container. Reset row gutters so
+   its negative margins cannot extend the page beyond narrow viewports. */
+.dd-auth-frame { width: 100%; min-width: 0; min-height: calc(100vh - 6rem); min-height: calc(100dvh - 6rem); margin-right: 0; margin-left: 0; overflow-x: clip; }
+.dd-auth-frame > section { min-width: 0; }
+.dd-auth-card { min-width: 0; max-width: 42rem; margin-right: auto; margin-left: auto; }
+@media (max-width: 991.98px) {
+    .dd-auth-frame { min-height: calc(100dvh - 3rem); }
+}
+@media (max-height: 680px) {
+    .dd-auth-frame { min-height: 0; }
+    .dd-auth-panel { padding-top: 1.25rem !important; padding-bottom: 1.25rem !important; }
+    .dd-auth-frame .my-4 { margin-top: 1rem !important; margin-bottom: 1rem !important; }
+    .dd-auth-card .card-body { padding: 1.25rem !important; }
+}

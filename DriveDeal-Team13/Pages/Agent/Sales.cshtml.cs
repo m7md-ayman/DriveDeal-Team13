@@ -3,26 +3,59 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace DriveDeal_Team13.Pages.Agent;
 
-public sealed class SalesModel(IConfiguration configuration) : AgentPageModel(configuration)
+public sealed class SalesModel : AgentPageModel
 {
-    public List<AgentSale> Sales { get; private set; } = [];
-    [BindProperty(SupportsGet = true)] public string Search { get; set; } = "";
-    [BindProperty(SupportsGet = true)] public string PaymentType { get; set; } = "All";
-    [BindProperty(SupportsGet = true)] public string Status { get; set; } = "All";
-    [BindProperty(SupportsGet = true)] public DateTime? From { get; set; }
-    [BindProperty(SupportsGet = true)] public DateTime? To { get; set; }
+    public SalesModel(IConfiguration configuration) : base(configuration)
+    {
+    }
 
-    public async Task OnGetAsync()
+    public List<AgentSale> Sales { get; private set; } = new List<AgentSale>();
+    [BindProperty(SupportsGet = true)]
+    public string Search { get; set; } = "";
+    [BindProperty(SupportsGet = true)]
+    public string PaymentType { get; set; } = "All";
+    [BindProperty(SupportsGet = true)]
+    public string Status { get; set; } = "All";
+    [BindProperty(SupportsGet = true)]
+    public DateTime? From { get; set; }
+    [BindProperty(SupportsGet = true)]
+    public DateTime? To { get; set; }
+
+    public void OnGet()
     {
         try
         {
-            Sales = await Store.SalesAsync(AgentId);
-            if (!string.IsNullOrWhiteSpace(Search)) Sales = Sales.Where(s => s.Customer.Contains(Search, StringComparison.OrdinalIgnoreCase) || s.Car.Contains(Search, StringComparison.OrdinalIgnoreCase) || s.Id.ToString()==Search.Trim()).ToList();
-            if (PaymentType != "All") Sales = Sales.Where(s => s.PaymentType == PaymentType).ToList();
-            if (Status != "All") Sales = Sales.Where(s => s.Status == Status).ToList();
-            if (From.HasValue) Sales = Sales.Where(s => s.Date.Date >= From.Value.Date).ToList();
-            if (To.HasValue) Sales = Sales.Where(s => s.Date.Date <= To.Value.Date).ToList();
+            foreach (AgentSale sale in Store.Sales(AgentId))
+            {
+                if (!string.IsNullOrWhiteSpace(Search)
+                && !sale.Customer.Contains(Search, StringComparison.OrdinalIgnoreCase)
+                && !sale.Car.Contains(Search, StringComparison.OrdinalIgnoreCase)
+                && sale.Id.ToString() != Search.Trim())
+                {
+                    continue;
+                }
+                if (PaymentType != "All" && sale.PaymentType != PaymentType)
+                {
+                    continue;
+                }
+                if (Status != "All" && sale.Status != Status)
+                {
+                    continue;
+                }
+                if (From.HasValue && sale.Date.Date < From.Value.Date)
+                {
+                    continue;
+                }
+                if (To.HasValue && sale.Date.Date > To.Value.Date)
+                {
+                    continue;
+                }
+                Sales.Add(sale);
+            }
         }
-        catch { ShowDatabaseError(); }
+        catch
+        {
+            ShowDatabaseError();
+        }
     }
 }

@@ -209,7 +209,7 @@ public sealed class AdminStore(IConfiguration config)
         var soldCars = await ScalarIntAsync(conn, "SELECT COUNT(*) FROM dbo.Car WHERE Status = 'Sold';", ct);
         var totalBrands = await ScalarIntAsync(conn, "SELECT COUNT(*) FROM dbo.Brand;", ct);
         var totalModels = await ScalarIntAsync(conn, "SELECT COUNT(*) FROM dbo.Car_Model;", ct);
-        var unassignedInquiries = await ScalarIntAsync(conn, "SELECT COUNT(*) FROM dbo.Inquiry WHERE Agent_ID IS NULL OR Status = 'Unassigned';", ct);
+        var unassignedInquiries = await ScalarIntAsync(conn, "SELECT COUNT(*) FROM dbo.Inquiry i LEFT JOIN dbo.Inquiry_Assignment ia ON ia.Inquiry_ID = i.Inquiry_ID WHERE ia.Agent_ID IS NULL OR i.Status = 'Unassigned';", ct);
         var assignedInquiries = await ScalarIntAsync(conn, "SELECT COUNT(*) FROM dbo.Inquiry WHERE Status = 'Assigned';", ct);
         var repliedInquiries = await ScalarIntAsync(conn, "SELECT COUNT(*) FROM dbo.Inquiry WHERE Status = 'Replied';", ct);
         var pendingTestDrives = await ScalarIntAsync(conn, "SELECT COUNT(*) FROM dbo.Test_Drive WHERE Status = 'Pending';", ct);
@@ -268,10 +268,10 @@ public sealed class AdminStore(IConfiguration config)
                 CASE WHEN i.Customer_ID IS NOT NULL THEN 'Customer' ELSE 'Guest' END AS SenderType,
                 CASE WHEN c.Car_ID IS NULL THEN 'General inquiry' ELSE CONCAT(c.Manufacturing_Year, ' ', b.Brand_Name, ' ', cm.Model_Name) END AS CarLabel,
                 CONVERT(VARCHAR(MAX), i.Message) AS Message,
-                CONVERT(VARCHAR(MAX), i.Reply) AS Reply,
+                CONVERT(VARCHAR(MAX), ir.Reply) AS Reply,
                 i.Date_Sent,
                 i.Status,
-                i.Agent_ID,
+                ia.Agent_ID,
                 COALESCE(NULLIF(LTRIM(RTRIM(CONCAT(au.First_Name, ' ', au.Last_Name))), ''), 'Unassigned') AS AgentName,
                 COALESCE(NULLIF(LTRIM(RTRIM(CONCAT(adm.First_Name, ' ', adm.Last_Name))), ''), '—') AS AdminName
             FROM dbo.Inquiry i
@@ -280,9 +280,11 @@ public sealed class AdminStore(IConfiguration config)
             LEFT JOIN dbo.Car c ON c.Car_ID = i.Car_ID
             LEFT JOIN dbo.Car_Model cm ON cm.Model_ID = c.Model_ID
             LEFT JOIN dbo.Brand b ON b.Brand_ID = cm.Brand_ID
-            LEFT JOIN dbo.Users au ON au.User_ID = i.Agent_ID
-            LEFT JOIN dbo.Users adm ON adm.User_ID = i.Admin_Id
-            WHERE i.Agent_ID IS NULL OR i.Status = 'Unassigned'
+            LEFT JOIN dbo.Inquiry_Assignment ia ON ia.Inquiry_ID = i.Inquiry_ID
+            LEFT JOIN dbo.Inquiry_Reply ir ON ir.Inquiry_ID = i.Inquiry_ID
+            LEFT JOIN dbo.Users au ON au.User_ID = ia.Agent_ID
+            LEFT JOIN dbo.Users adm ON adm.User_ID = ia.Admin_Id
+            WHERE ia.Agent_ID IS NULL OR i.Status = 'Unassigned'
             ORDER BY i.Date_Sent DESC, i.Inquiry_ID DESC;
             """;
         await using (var cmd = new SqlCommand(recentInqSql, conn))
@@ -344,14 +346,15 @@ public sealed class AdminStore(IConfiguration config)
     {
         const string sql = """
             SELECT u.User_ID, u.Username, u.First_Name, u.Last_Name, u.Email, u.Phone, u.Account_Status,
-                   c.Assigned_Agent_ID,
+                   ca.Agent_ID AS Assigned_Agent_ID,
                    CONCAT(ag.First_Name, ' ', ag.Last_Name) AS AgentName,
-                   c.Assigned_Admin_ID,
-                   CONCAT(ad.First_Name, ' ', ad.Last_Name) AS AdminName
+                   c.Created_By_User_ID AS Assigned_Admin_ID,
+                   CONCAT('Created by: ', ad.First_Name, ' ', ad.Last_Name) AS AdminName
             FROM dbo.Customer c
             JOIN dbo.Users u ON u.User_ID = c.Customer_ID
-            LEFT JOIN dbo.Users ag ON ag.User_ID = c.Assigned_Agent_ID
-            LEFT JOIN dbo.Users ad ON ad.User_ID = c.Assigned_Admin_ID
+            LEFT JOIN dbo.Customer_Assignment ca ON ca.Customer_ID = c.Customer_ID
+            LEFT JOIN dbo.Users ag ON ag.User_ID = ca.Agent_ID
+            LEFT JOIN dbo.Users ad ON ad.User_ID = c.Created_By_User_ID
             ORDER BY u.User_ID DESC;
             """;
         var rows = new List<AdminCustomerRow>();
@@ -375,16 +378,12 @@ public sealed class AdminStore(IConfiguration config)
         const string sql = """
             SELECT u.User_ID, u.Username, u.First_Name, u.Last_Name, u.Email, u.Phone, u.Account_Status,
                    sa.Hire_Date, sa.Commision_Rate,
-                   COALESCE(
-                       NULLIF(LTRIM(RTRIM(CONCAT(adm.First_Name, ' ', adm.Last_Name))), ''),
-                       NULLIF(LTRIM(RTRIM(CONCAT(own.First_Name, ' ', own.Last_Name))), ''),
-                       '—') AS CreatedBy,
-                   (SELECT COUNT(*) FROM dbo.Customer c WHERE c.Assigned_Agent_ID = sa.Agent_ID) AS CustomerCount,
+                   CONCAT(creator.First_Name, ' ', creator.Last_Name) AS CreatedBy,
+                   (SELECT COUNT(*) FROM dbo.Customer_Assignment ca WHERE ca.Agent_ID = sa.Agent_ID) AS CustomerCount,
                    (SELECT COUNT(*) FROM dbo.Sale s WHERE s.Agent_ID = sa.Agent_ID) AS SaleCount
             FROM dbo.Sales_Agent sa
             JOIN dbo.Users u ON u.User_ID = sa.Agent_ID
-            LEFT JOIN dbo.Users adm ON adm.User_ID = sa.Created_By_Admin_ID
-            LEFT JOIN dbo.Users own ON own.User_ID = sa.Created_By_Owner_ID
+            JOIN dbo.Users creator ON creator.User_ID = sa.Created_By_User_ID
             ORDER BY u.User_ID DESC;
             """;
         var rows = new List<AdminAgentRow>();
@@ -472,7 +471,7 @@ public sealed class AdminStore(IConfiguration config)
             }
 
             await using (var cmd = new SqlCommand(
-                "INSERT INTO dbo.Customer (Customer_ID, Assigned_Admin_ID, Assigned_Agent_ID) VALUES (@Id, @AdminId, @AgentId);",
+                "INSERT INTO dbo.Customer (Customer_ID, Created_By_User_ID) VALUES (@Id, @AdminId); INSERT INTO dbo.Customer_Assignment (Customer_ID, Agent_ID) VALUES (@Id, @AgentId);",
                 conn, tx))
             {
                 cmd.Parameters.Add("@Id", SqlDbType.Int).Value = userId;
@@ -520,7 +519,7 @@ public sealed class AdminStore(IConfiguration config)
             }
 
             await using (var cmd = new SqlCommand(
-                "INSERT INTO dbo.Sales_Agent (Agent_ID, Hire_Date, Commision_Rate, Created_By_Owner_ID, Created_By_Admin_ID) VALUES (@Id, @HireDate, @Rate, NULL, @AdminId);",
+                "INSERT INTO dbo.Sales_Agent (Agent_ID, Hire_Date, Commision_Rate, Created_By_User_ID) VALUES (@Id, @HireDate, @Rate, @AdminId);",
                 conn, tx))
             {
                 cmd.Parameters.Add("@Id", SqlDbType.Int).Value = userId;
@@ -587,12 +586,11 @@ public sealed class AdminStore(IConfiguration config)
             }
 
             await using (var custCmd = new SqlCommand(
-                "UPDATE dbo.Customer SET Assigned_Agent_ID = @AgentId, Assigned_Admin_ID = @AdminId WHERE Customer_ID = @Id;",
+                "UPDATE dbo.Customer_Assignment SET Agent_ID = @AgentId WHERE Customer_ID = @Id; IF @@ROWCOUNT = 0 INSERT INTO dbo.Customer_Assignment (Customer_ID, Agent_ID) VALUES (@Id, @AgentId);",
                 conn, tx))
             {
                 custCmd.Parameters.Add("@Id", SqlDbType.Int).Value = customerId;
                 custCmd.Parameters.Add("@AgentId", SqlDbType.Int).Value = assignedAgentId;
-                custCmd.Parameters.Add("@AdminId", SqlDbType.Int).Value = adminId;
                 await custCmd.ExecuteNonQueryAsync(ct);
             }
 
@@ -723,10 +721,10 @@ public sealed class AdminStore(IConfiguration config)
                     throw new InvalidOperationException("Cannot delete this customer because they have sales, test drives, or inquiries on record. Suspend the account instead.");
             }
 
-            await using (var cmd1 = new SqlCommand("DELETE FROM dbo.Customer WHERE Customer_ID = @Id;", conn, tx))
+            await using (var cmd1 = new SqlCommand("DELETE FROM dbo.Customer_Assignment WHERE Customer_ID = @Id; DELETE FROM dbo.Customer WHERE Customer_ID = @Id;", conn, tx))
             {
                 cmd1.Parameters.Add("@Id", SqlDbType.Int).Value = customerId;
-                if (await cmd1.ExecuteNonQueryAsync(ct) != 1)
+                if (await cmd1.ExecuteNonQueryAsync(ct) < 1)
                     throw new InvalidOperationException("Customer account not found.");
             }
 
@@ -758,10 +756,10 @@ public sealed class AdminStore(IConfiguration config)
         try
         {
             const string refSql = """
-                SELECT (SELECT COUNT(*) FROM dbo.Customer WHERE Assigned_Agent_ID = @Id)
+                SELECT (SELECT COUNT(*) FROM dbo.Customer_Assignment WHERE Agent_ID = @Id)
                      + (SELECT COUNT(*) FROM dbo.Sale WHERE Agent_ID = @Id)
                      + (SELECT COUNT(*) FROM dbo.Test_Drive WHERE Agent_ID = @Id)
-                     + (SELECT COUNT(*) FROM dbo.Inquiry WHERE Agent_ID = @Id);
+                     + (SELECT COUNT(*) FROM dbo.Inquiry_Assignment WHERE Agent_ID = @Id);
                 """;
             await using (var refCmd = new SqlCommand(refSql, conn, tx))
             {
@@ -808,7 +806,7 @@ public sealed class AdminStore(IConfiguration config)
                    COUNT(DISTINCT cm.Model_ID) AS ModelCount,
                    COUNT(DISTINCT c.Car_ID) AS CarCount
             FROM dbo.Brand b
-            JOIN dbo.Users u ON u.User_ID = b.Admin_Id
+            JOIN dbo.Users u ON u.User_ID = b.Added_By_User_ID
             LEFT JOIN dbo.Car_Model cm ON cm.Brand_ID = b.Brand_ID
             LEFT JOIN dbo.Car c ON c.Model_ID = cm.Model_ID
             GROUP BY b.Brand_ID, b.Brand_Name, u.First_Name, u.Last_Name
@@ -852,7 +850,7 @@ public sealed class AdminStore(IConfiguration config)
             }
 
             var id = await NextIdAsync(conn, tx, "Brand", "Brand_ID", ct);
-            await using (var cmd = new SqlCommand("INSERT INTO dbo.Brand (Brand_ID, Brand_Name, Admin_Id) VALUES (@Id, @Name, @AdminId);", conn, tx))
+            await using (var cmd = new SqlCommand("INSERT INTO dbo.Brand (Brand_ID, Brand_Name, Added_By_User_ID) VALUES (@Id, @Name, @AdminId);", conn, tx))
             {
                 cmd.Parameters.Add("@Id", SqlDbType.Int).Value = id;
                 cmd.Parameters.Add("@Name", SqlDbType.VarChar, 50).Value = brandName;
@@ -917,7 +915,7 @@ public sealed class AdminStore(IConfiguration config)
                    COUNT(c.Car_ID) AS CarCount
             FROM dbo.Car_Model cm
             JOIN dbo.Brand b ON b.Brand_ID = cm.Brand_ID
-            JOIN dbo.Users u ON u.User_ID = cm.Admin_Id
+            JOIN dbo.Users u ON u.User_ID = cm.Added_By_User_ID
             LEFT JOIN dbo.Car c ON c.Model_ID = cm.Model_ID
             GROUP BY cm.Model_ID, cm.Model_Name, cm.Body_Type, cm.Fuel_Type, b.Brand_ID, b.Brand_Name, u.First_Name, u.Last_Name
             ORDER BY b.Brand_Name ASC, cm.Model_Name ASC;
@@ -963,7 +961,7 @@ public sealed class AdminStore(IConfiguration config)
         {
             var id = await NextIdAsync(conn, tx, "Car_Model", "Model_ID", ct);
             await using var cmd = new SqlCommand(
-                "INSERT INTO dbo.Car_Model (Model_ID, Model_Name, Body_Type, Fuel_Type, Brand_ID, Admin_Id) VALUES (@Id, @Name, @Body, @Fuel, @BrandId, @AdminId);",
+                "INSERT INTO dbo.Car_Model (Model_ID, Model_Name, Body_Type, Fuel_Type, Brand_ID, Added_By_User_ID) VALUES (@Id, @Name, @Body, @Fuel, @BrandId, @AdminId);",
                 conn, tx);
             cmd.Parameters.Add("@Id", SqlDbType.Int).Value = id;
             cmd.Parameters.Add("@Name", SqlDbType.VarChar, 50).Value = modelName;
@@ -1028,7 +1026,7 @@ public sealed class AdminStore(IConfiguration config)
             FROM dbo.Car c
             JOIN dbo.Car_Model cm ON cm.Model_ID = c.Model_ID
             JOIN dbo.Brand b ON b.Brand_ID = cm.Brand_ID
-            JOIN dbo.Users u ON u.User_ID = c.Admin_Id
+            JOIN dbo.Users u ON u.User_ID = c.Added_By_User_ID
             ORDER BY c.Car_ID DESC;
             """;
         var rows = new List<AdminCarRow>();
@@ -1060,7 +1058,7 @@ public sealed class AdminStore(IConfiguration config)
             var id = await NextIdAsync(conn, tx, "Car", "Car_ID", ct);
             const string sql = """
                 INSERT INTO dbo.Car
-                    (Car_ID, Chassis_Number, Plate_Number, Manufacturing_Year, Transmission, Status, Color, Asking_Price, Mileage, Admin_Id, Model_ID)
+                    (Car_ID, Chassis_Number, Plate_Number, Manufacturing_Year, Transmission, Status, Color, Asking_Price, Mileage, Added_By_User_ID, Model_ID)
                 VALUES
                     (@Id, @Chassis, @Plate, @Year, @Transmission, 'Available', @Color, @Price, @Mileage, @AdminId, @ModelId);
                 """;
@@ -1184,7 +1182,7 @@ public sealed class AdminStore(IConfiguration config)
                    CONVERT(VARCHAR(MAX), ii.Notes) AS Notes,
                    CONCAT(u.First_Name, ' ', u.Last_Name) AS InspectedBy
             FROM dbo.Inspection_Item ii
-            JOIN dbo.Users u ON u.User_ID = ii.Admin_Id
+            JOIN dbo.Users u ON u.User_ID = ii.Inspected_By_User_ID
             WHERE ii.Car_ID = @CarId
             ORDER BY ii.Item_Number ASC;
             """;
@@ -1221,7 +1219,7 @@ public sealed class AdminStore(IConfiguration config)
             }
 
             await using var cmd = new SqlCommand(
-                "INSERT INTO dbo.Inspection_Item (Car_ID, Item_Number, Part_Checked, Item_Condition, Notes, Admin_Id) VALUES (@CarId, @ItemNum, @Part, @Cond, @Notes, @AdminId);",
+                "INSERT INTO dbo.Inspection_Item (Car_ID, Item_Number, Part_Checked, Item_Condition, Notes, Inspected_By_User_ID) VALUES (@CarId, @ItemNum, @Part, @Cond, @Notes, @AdminId);",
                 conn, tx);
             cmd.Parameters.Add("@CarId", SqlDbType.Int).Value = carId;
             cmd.Parameters.Add("@ItemNum", SqlDbType.Int).Value = nextItemNumber;
@@ -1247,7 +1245,7 @@ public sealed class AdminStore(IConfiguration config)
         await using var conn = CreateConnection();
         await conn.OpenAsync(ct);
         await using var cmd = new SqlCommand(
-            "UPDATE dbo.Inspection_Item SET Part_Checked = @Part, Item_Condition = @Cond, Notes = @Notes, Admin_Id = @AdminId WHERE Car_ID = @CarId AND Item_Number = @ItemNum;",
+            "UPDATE dbo.Inspection_Item SET Part_Checked = @Part, Item_Condition = @Cond, Notes = @Notes, Inspected_By_User_ID = @AdminId WHERE Car_ID = @CarId AND Item_Number = @ItemNum;",
             conn);
         cmd.Parameters.Add("@CarId", SqlDbType.Int).Value = carId;
         cmd.Parameters.Add("@ItemNum", SqlDbType.Int).Value = itemNumber;
@@ -1285,10 +1283,9 @@ public sealed class AdminStore(IConfiguration config)
         }
 
         await using var cmd = new SqlCommand(
-            "UPDATE dbo.Customer SET Assigned_Agent_ID = @AgentId, Assigned_Admin_ID = @AdminId WHERE Customer_ID = @CustomerId;",
+            "UPDATE dbo.Customer_Assignment SET Agent_ID = @AgentId WHERE Customer_ID = @CustomerId; IF @@ROWCOUNT = 0 INSERT INTO dbo.Customer_Assignment (Customer_ID, Agent_ID) VALUES (@CustomerId, @AgentId);",
             conn);
         cmd.Parameters.Add("@AgentId", SqlDbType.Int).Value = agentId;
-        cmd.Parameters.Add("@AdminId", SqlDbType.Int).Value = adminId;
         cmd.Parameters.Add("@CustomerId", SqlDbType.Int).Value = customerId;
         if (await cmd.ExecuteNonQueryAsync(ct) != 1)
             throw new InvalidOperationException("Customer not found.");
@@ -1307,10 +1304,10 @@ public sealed class AdminStore(IConfiguration config)
                 CASE WHEN i.Customer_ID IS NOT NULL THEN 'Customer' ELSE 'Guest' END AS SenderType,
                 CASE WHEN c.Car_ID IS NULL THEN 'General inquiry' ELSE CONCAT(c.Manufacturing_Year, ' ', b.Brand_Name, ' ', cm.Model_Name) END AS CarLabel,
                 CONVERT(VARCHAR(MAX), i.Message) AS Message,
-                CONVERT(VARCHAR(MAX), i.Reply) AS Reply,
+                CONVERT(VARCHAR(MAX), ir.Reply) AS Reply,
                 i.Date_Sent,
                 i.Status,
-                i.Agent_ID,
+                ia.Agent_ID,
                 COALESCE(NULLIF(LTRIM(RTRIM(CONCAT(au.First_Name, ' ', au.Last_Name))), ''), 'Unassigned') AS AgentName,
                 COALESCE(NULLIF(LTRIM(RTRIM(CONCAT(adm.First_Name, ' ', adm.Last_Name))), ''), '—') AS AdminName
             FROM dbo.Inquiry i
@@ -1319,9 +1316,11 @@ public sealed class AdminStore(IConfiguration config)
             LEFT JOIN dbo.Car c ON c.Car_ID = i.Car_ID
             LEFT JOIN dbo.Car_Model cm ON cm.Model_ID = c.Model_ID
             LEFT JOIN dbo.Brand b ON b.Brand_ID = cm.Brand_ID
-            LEFT JOIN dbo.Users au ON au.User_ID = i.Agent_ID
-            LEFT JOIN dbo.Users adm ON adm.User_ID = i.Admin_Id
-            ORDER BY CASE WHEN i.Status = 'Unassigned' OR i.Agent_ID IS NULL THEN 0 WHEN i.Status = 'Assigned' THEN 1 ELSE 2 END,
+            LEFT JOIN dbo.Inquiry_Assignment ia ON ia.Inquiry_ID = i.Inquiry_ID
+            LEFT JOIN dbo.Inquiry_Reply ir ON ir.Inquiry_ID = i.Inquiry_ID
+            LEFT JOIN dbo.Users au ON au.User_ID = ia.Agent_ID
+            LEFT JOIN dbo.Users adm ON adm.User_ID = ia.Admin_Id
+            ORDER BY CASE WHEN i.Status = 'Unassigned' OR ia.Agent_ID IS NULL THEN 0 WHEN i.Status = 'Assigned' THEN 1 ELSE 2 END,
                      i.Date_Sent DESC, i.Inquiry_ID DESC;
             """;
         var rows = new List<AdminInquiryRow>();
@@ -1345,26 +1344,56 @@ public sealed class AdminStore(IConfiguration config)
                 throw new InvalidOperationException("Select an active sales agent.");
         }
 
-        await using var cmd = new SqlCommand(
-            "UPDATE dbo.Inquiry SET Agent_ID = @AgentId, Admin_Id = @AdminId, Status = 'Assigned' WHERE Inquiry_ID = @InquiryId AND Status <> 'Replied';",
-            conn);
-        cmd.Parameters.Add("@AgentId", SqlDbType.Int).Value = agentId;
-        cmd.Parameters.Add("@AdminId", SqlDbType.Int).Value = adminId;
-        cmd.Parameters.Add("@InquiryId", SqlDbType.Int).Value = inquiryId;
-        if (await cmd.ExecuteNonQueryAsync(ct) != 1)
-            throw new InvalidOperationException("This inquiry could not be assigned (it may already be replied to).");
+        await using var tx = (SqlTransaction)await conn.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        try
+        {
+            await using var cmd = new SqlCommand(
+                "UPDATE dbo.Inquiry SET Status = 'Assigned' WHERE Inquiry_ID = @InquiryId AND Status <> 'Replied';",
+                conn, tx);
+            cmd.Parameters.Add("@InquiryId", SqlDbType.Int).Value = inquiryId;
+            if (await cmd.ExecuteNonQueryAsync(ct) != 1)
+                throw new InvalidOperationException("This inquiry could not be assigned (it may already be replied to).");
+
+            await using var assignment = new SqlCommand(
+                "UPDATE dbo.Inquiry_Assignment SET Agent_ID = @AgentId, Admin_Id = @AdminId WHERE Inquiry_ID = @InquiryId; IF @@ROWCOUNT = 0 INSERT INTO dbo.Inquiry_Assignment (Inquiry_ID, Agent_ID, Admin_Id) VALUES (@InquiryId, @AgentId, @AdminId);",
+                conn, tx);
+            assignment.Parameters.Add("@AgentId", SqlDbType.Int).Value = agentId;
+            assignment.Parameters.Add("@AdminId", SqlDbType.Int).Value = adminId;
+            assignment.Parameters.Add("@InquiryId", SqlDbType.Int).Value = inquiryId;
+            await assignment.ExecuteNonQueryAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+        catch
+        {
+            await tx.RollbackAsync(ct);
+            throw;
+        }
     }
 
     public async Task UnassignInquiryAsync(int inquiryId, CancellationToken ct = default)
     {
         await using var conn = CreateConnection();
         await conn.OpenAsync(ct);
-        await using var cmd = new SqlCommand(
-            "UPDATE dbo.Inquiry SET Agent_ID = NULL, Admin_Id = NULL, Status = 'Unassigned' WHERE Inquiry_ID = @InquiryId AND Status <> 'Replied' AND Reply IS NULL;",
-            conn);
-        cmd.Parameters.Add("@InquiryId", SqlDbType.Int).Value = inquiryId;
-        if (await cmd.ExecuteNonQueryAsync(ct) != 1)
-            throw new InvalidOperationException("Cannot unassign an inquiry that already has a reply.");
+        await using var tx = (SqlTransaction)await conn.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        try
+        {
+            await using var cmd = new SqlCommand(
+                "UPDATE dbo.Inquiry SET Status = 'Unassigned' WHERE Inquiry_ID = @InquiryId AND Status <> 'Replied' AND NOT EXISTS (SELECT 1 FROM dbo.Inquiry_Reply WHERE Inquiry_ID = @InquiryId);",
+                conn, tx);
+            cmd.Parameters.Add("@InquiryId", SqlDbType.Int).Value = inquiryId;
+            if (await cmd.ExecuteNonQueryAsync(ct) != 1)
+                throw new InvalidOperationException("Cannot unassign an inquiry that already has a reply.");
+
+            await using var assignment = new SqlCommand("DELETE FROM dbo.Inquiry_Assignment WHERE Inquiry_ID = @InquiryId;", conn, tx);
+            assignment.Parameters.Add("@InquiryId", SqlDbType.Int).Value = inquiryId;
+            await assignment.ExecuteNonQueryAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+        catch
+        {
+            await tx.RollbackAsync(ct);
+            throw;
+        }
     }
 
     private static AdminInquiryRow ReadInquiry(SqlDataReader r) =>
