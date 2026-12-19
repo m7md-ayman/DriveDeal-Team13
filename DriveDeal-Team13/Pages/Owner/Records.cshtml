@@ -7,7 +7,7 @@
     var inputIndex = 0;
 }
 
-<div class="mb-4">
+<div class="mb-4 pb-3 border-bottom dd-owner-page-heading">
     <h1 class="h2">Database records</h1>
     <p class="text-secondary mb-0">Create, update, or remove records in Test.</p>
 </div>
@@ -40,7 +40,7 @@
     </div>
 </form>
 
-<section class="card mb-4">
+<section class="card mb-4 dd-owner-record-list">
     <div class="card-header bg-white">
         <h2 class="h5 mb-0">@Model.Entity</h2>
     </div>
@@ -123,7 +123,7 @@
     </div>
 </section>
 
-<section class="card">
+<section class="card dd-owner-record-form">
     <div class="card-header bg-white">
         <h2 class="h5 mb-0">@(Model.IsEdit ? "Edit" : "Add") @Model.Entity</h2>
     </div>

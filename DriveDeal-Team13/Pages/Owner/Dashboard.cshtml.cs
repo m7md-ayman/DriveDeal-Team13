@@ -12,7 +12,7 @@ public sealed class DashboardModel : OwnerPageModel
     }
 
     public string ChartData { get; private set; } = "{}";
-    public IReadOnlyList<SaleRow> RecentSales { get; private set; } = [];
+    public IReadOnlyList<SaleRow> RecentSales { get; private set; } = new List<SaleRow>();
     public int StaffCount { get; private set; }
     public decimal Revenue { get; private set; }
     public int CarsSold { get; private set; }
@@ -28,12 +28,23 @@ public sealed class DashboardModel : OwnerPageModel
     {
         try
         {
-            var data = store.GetDashboard();
-            ChartData = data.ChartData; RecentSales = data.RecentSales; StaffCount = data.StaffCount; Revenue = data.Revenue;
-            CarsSold = data.CarsSold; Reservations = data.Reservations; Outstanding = data.Outstanding;
-            SuspendedStaff = data.SuspendedStaff; OverduePayments = data.OverduePayments; ExpiringReservations = data.ExpiringReservations;
-            InventoryCount = data.InventoryCount; Inventory = data.Inventory;
+            DashboardData data = store.GetDashboard();
+            ChartData = data.ChartData;
+            RecentSales = data.RecentSales;
+            StaffCount = data.StaffCount;
+            Revenue = data.Revenue;
+            CarsSold = data.CarsSold;
+            Reservations = data.Reservations;
+            Outstanding = data.Outstanding;
+            SuspendedStaff = data.SuspendedStaff;
+            OverduePayments = data.OverduePayments;
+            ExpiringReservations = data.ExpiringReservations;
+            InventoryCount = data.InventoryCount;
+            Inventory = data.Inventory;
         }
-        catch { SetDatabaseError(); }
+        catch
+        {
+            SetDatabaseError();
+        }
     }
 }

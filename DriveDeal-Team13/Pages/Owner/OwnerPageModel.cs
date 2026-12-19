@@ -11,7 +11,11 @@ public abstract class OwnerPageModel : PageModel
         get
         {
             string? ownerName = HttpContext.Session.GetString("UserName");
-            if (ownerName == null) return "";
+            if (ownerName == null)
+            {
+                return "";
+            }
+
             return ownerName;
         }
     }
@@ -21,7 +25,11 @@ public abstract class OwnerPageModel : PageModel
         get
         {
             string? role = HttpContext.Session.GetString("UserRole");
-            if (role == null) return "Owner";
+            if (role == null)
+            {
+                return "Owner";
+            }
+
             return role;
         }
     }
@@ -31,10 +39,15 @@ public abstract class OwnerPageModel : PageModel
         get
         {
             int id;
-            if (int.TryParse(HttpContext.Session.GetString("UserId"), out id)) return id;
+            if (int.TryParse(HttpContext.Session.GetString("UserId"), out id))
+            {
+                return id;
+            }
+
             return 0;
         }
     }
+
     public string? DatabaseError { get; protected set; }
 
     protected void SetDatabaseError()
@@ -45,7 +58,10 @@ public abstract class OwnerPageModel : PageModel
     public override void OnPageHandlerExecuting(PageHandlerExecutingContext context)
     {
         if (context.HttpContext.Session.GetString("UserRole") != "Owner" || UserId <= 0)
+        {
             context.Result = new RedirectToPageResult("/Login");
+        }
+
         base.OnPageHandlerExecuting(context);
     }
 }

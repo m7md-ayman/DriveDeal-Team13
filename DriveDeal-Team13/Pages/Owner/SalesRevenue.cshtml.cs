@@ -18,16 +18,36 @@ public sealed class SalesRevenueModel : OwnerPageModel
         environment = webEnvironment;
     }
 
-    [BindProperty(SupportsGet = true)] public string Period { get; set; } = "All periods";
-    [BindProperty(SupportsGet = true)] public string Agent { get; set; } = "All agents";
-    [BindProperty(SupportsGet = true)] public string PaymentType { get; set; } = "All payment types";
+    [BindProperty(SupportsGet = true)]
+    public string Period { get; set; } = "All periods";
+
+    [BindProperty(SupportsGet = true)]
+    public string Agent { get; set; } = "All agents";
+
+    [BindProperty(SupportsGet = true)]
+    public string PaymentType { get; set; } = "All payment types";
+
     public string ChartData { get; private set; } = "{}";
-    public IReadOnlyList<SaleRow> Sales { get; private set; } = [];
-    public IReadOnlyList<AgentOption> Agents { get; private set; } = [];
+    public IReadOnlyList<SaleRow> Sales { get; private set; } = new List<SaleRow>();
+    public IReadOnlyList<AgentOption> Agents { get; private set; } = new List<AgentOption>();
     public int InstallmentSales { get; private set; }
     public decimal CollectedThisMonth { get; private set; }
-    public decimal Total => Sales.Sum(s => s.Price);
-    public IReadOnlyList<string> PaymentTypes { get; } = ["Cash", "Installment"];
+
+    public decimal Total
+    {
+        get
+        {
+            decimal total = 0;
+            foreach (SaleRow sale in Sales)
+            {
+                total += sale.Price;
+            }
+
+            return total;
+        }
+    }
+
+    public IReadOnlyList<string> PaymentTypes { get; } = new List<string> { "Cash", "Installment" };
     public string? DebugException { get; private set; }
 
     public void OnGet()
@@ -39,16 +59,39 @@ public sealed class SalesRevenueModel : OwnerPageModel
     {
         try
         {
-            var data = store.GetSalesReport(Period, ParseAgent(), PaymentType);
+            SalesReportData data = store.GetSalesReport(Period, ParseAgent(), PaymentType);
             var csv = new StringBuilder("Date,Vehicle,Customer,Agent,Final price,Payment type,Remaining balance,Status\r\n");
-            foreach (var row in data.Sales)
+            foreach (SaleRow row in data.Sales)
+            {
                 csv.AppendLine($"\"{Csv(row.Date)}\",\"{Csv(row.Car)}\",\"{Csv(row.Customer)}\",\"{Csv(row.Agent)}\",{row.Price.ToString(System.Globalization.CultureInfo.InvariantCulture)},\"{Csv(row.PaymentType)}\",{row.Balance.ToString(System.Globalization.CultureInfo.InvariantCulture)},\"{Csv(row.Status)}\"");
-            return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray(), "text/csv", "drivedeal-sales.csv");
+            }
+
+            byte[] csvBytes = Encoding.UTF8.GetBytes(csv.ToString());
+            byte[] preamble = Encoding.UTF8.GetPreamble();
+            byte[] fileContents = new byte[preamble.Length + csvBytes.Length];
+            Buffer.BlockCopy(preamble, 0, fileContents, 0, preamble.Length);
+            Buffer.BlockCopy(csvBytes, 0, fileContents, preamble.Length, csvBytes.Length);
+            return File(fileContents, "text/csv", "drivedeal-sales.csv");
         }
-        catch (Exception ex) { ReportError(ex); Load(); return Page(); }
+        catch (Exception exception)
+        {
+            ReportError(exception);
+            Load();
+            return Page();
+        }
     }
 
-    private int? ParseAgent() => int.TryParse(Agent, out var id) ? id : null;
+    private int? ParseAgent()
+    {
+        int agentId;
+        if (int.TryParse(Agent, out agentId))
+        {
+            return agentId;
+        }
+
+        return null;
+    }
+
     private static string Csv(string value)
     {
         return value.Replace("\"", "\"\"");
@@ -56,20 +99,41 @@ public sealed class SalesRevenueModel : OwnerPageModel
 
     private void Load()
     {
-        if (Period is not ("All periods" or "Last 30 days" or "Last 90 days" or "Year to date")) Period = "All periods";
-        if (PaymentType is not ("All payment types" or "Cash" or "Installment")) PaymentType = "All payment types";
+        bool validPeriod = Period == "All periods" || Period == "Last 30 days" || Period == "Last 90 days" || Period == "Year to date";
+        if (!validPeriod)
+        {
+            Period = "All periods";
+        }
+
+        bool validPaymentType = PaymentType == "All payment types" || PaymentType == "Cash" || PaymentType == "Installment";
+        if (!validPaymentType)
+        {
+            PaymentType = "All payment types";
+        }
+
         try
         {
-            var data = store.GetSalesReport(Period, ParseAgent(), PaymentType);
-            Sales = data.Sales; Agents = data.Agents; InstallmentSales = data.InstallmentSales; CollectedThisMonth = data.CollectedThisMonth; ChartData = data.ChartData;
+            SalesReportData data = store.GetSalesReport(Period, ParseAgent(), PaymentType);
+            Sales = data.Sales;
+            Agents = data.Agents;
+            InstallmentSales = data.InstallmentSales;
+            CollectedThisMonth = data.CollectedThisMonth;
+            ChartData = data.ChartData;
         }
-        catch (Exception ex) { ReportError(ex); }
+        catch (Exception exception)
+        {
+            ReportError(exception);
+        }
     }
 
     private void ReportError(Exception exception)
     {
         logger.LogError(exception, "Failed to load or export the Sales & revenue report from Test.");
-        if (environment.IsDevelopment()) DebugException = exception.ToString();
+        if (environment.IsDevelopment())
+        {
+            DebugException = exception.ToString();
+        }
+
         SetDatabaseError();
     }
 }
