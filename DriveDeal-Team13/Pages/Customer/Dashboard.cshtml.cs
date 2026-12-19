@@ -98,12 +98,11 @@ public class DashboardModel : PageModel
         }
 
         const string inquiriesSql = @"
-            SELECT TOP (5) i.Inquiry_ID, i.Date_Sent, i.Status, ir.Reply,
+            SELECT TOP (5) i.Inquiry_ID, i.Date_Sent, i.Status, i.Reply,
                    CASE WHEN c.Car_ID IS NULL THEN 'General inquiry'
                         ELSE CONCAT(c.Manufacturing_Year, ' ', cm.Model_Name)
                    END AS Car
             FROM dbo.Inquiry i
-            LEFT JOIN dbo.Inquiry_Reply ir ON ir.Inquiry_ID = i.Inquiry_ID
             LEFT JOIN dbo.Car c ON c.Car_ID = i.Car_ID
             LEFT JOIN dbo.Car_Model cm ON cm.Model_ID = c.Model_ID
             WHERE i.Customer_ID = @CustomerId

@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using System.Security.Cryptography;
 using DriveDeal_Team13.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -47,7 +47,7 @@ public sealed class LoginModel : PageModel
         }
         else if (role == "Customer")
         {
-            return RedirectToPage("/AccountWelcome");
+            return RedirectToPage("/Customer/Dashboard");
         }
 
         try
@@ -103,6 +103,10 @@ public sealed class LoginModel : PageModel
             {
                 return RedirectToPage("/Agent/Dashboard");
             }
+            else if (account.Role == "Customer")
+            {
+                return RedirectToPage("/Customer/Dashboard");
+            }
             else
             {
                 return RedirectToPage("/AccountWelcome");
@@ -129,3 +133,5 @@ public sealed class LoginModel : PageModel
         }
     }
 }
+
+

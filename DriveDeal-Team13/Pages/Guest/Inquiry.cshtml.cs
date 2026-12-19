@@ -86,8 +86,8 @@ public class InquiryModel : PageModel
             }
 
             const string insertInquirySql = @"
-                INSERT INTO dbo.Inquiry (Inquiry_ID, Message, Date_Sent, Status, Guest_ID, Customer_ID, Car_ID)
-                VALUES (@Id, @Message, @DateSent, 'Unassigned', @GuestId, NULL, @CarId)";
+                INSERT INTO dbo.Inquiry (Inquiry_ID, Message, Reply, Date_Sent, Status, Guest_ID, Agent_ID, Admin_Id, Customer_ID, Car_ID)
+                VALUES (@Id, @Message, NULL, @DateSent, 'Unassigned', @GuestId, NULL, NULL, NULL, @CarId)";
             await using (var insertInquiry = new SqlCommand(insertInquirySql, conn, tx))
             {
                 insertInquiry.Parameters.AddWithValue("@Id", inquiryId);

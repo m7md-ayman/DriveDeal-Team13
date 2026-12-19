@@ -5,5 +5,5 @@ namespace DriveDeal_Team13.Pages;
 
 public class IndexModel : PageModel
 {
-    public IActionResult OnGet() => RedirectToPage("/Login");
+    public IActionResult OnGet() => RedirectToPage("/Guest/BrowseCars");
 }
