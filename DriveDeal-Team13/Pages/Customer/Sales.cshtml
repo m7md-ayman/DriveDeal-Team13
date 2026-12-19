@@ -1,0 +1,66 @@
+﻿@page
+@model DriveDeal_Team13.Pages.Customer.SalesModel
+@{
+    ViewData["Title"] = "My Purchases";
+    Layout = "_CustomerLayout";
+}
+
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">My Purchases</h1>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger">@Model.ErrorMessage</div>
+}
+
+@if (Model.Sales.Any())
+{
+    <div class="table-responsive">
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Car</th>
+                    <th>Final Price</th>
+                    <th>Payment Type</th>
+                    <th>Status</th>
+                    <th>Balance</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var sale in Model.Sales)
+                {
+                    <tr>
+                        <td>@sale.SaleDate.ToString("yyyy-MM-dd")</td>
+                        <td>@sale.Car</td>
+                        <td>@sale.FinalPrice.ToString("C")</td>
+                        <td>@sale.PaymentType</td>
+                        <td><span class="badge bg-@GetStatusBadgeClass(sale.Status)">@sale.Status</span></td>
+                        <td>@sale.RemainingBalance.ToString("C")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+else
+{
+    <div class="alert alert-info">
+        <h4>No purchases yet</h4>
+        <p>Your completed or reserved purchases will appear here.</p>
+    </div>
+}
+
+@functions {
+    private string GetStatusBadgeClass(string status)
+    {
+        return status switch
+        {
+            "Completed" => "success",
+            "Reserved" => "warning",
+            "Cancelled" => "secondary",
+            _ => "secondary"
+        };
+    }
+}

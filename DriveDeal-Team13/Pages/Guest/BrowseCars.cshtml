@@ -1,0 +1,69 @@
+﻿@page
+@model DriveDeal_Team13.Pages.Guest.BrowseCarsModel
+@{
+    ViewData["Title"] = "Browse Cars";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Browse Cars - DriveDeal</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="bg-light">
+    <div class="container py-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h1 class="h3 mb-0">DriveDeal</h1>
+                <p class="text-secondary mb-0">Browse available cars as a guest</p>
+            </div>
+            <div class="d-flex gap-2">
+                <a asp-page="/Guest/Inquiry" class="btn btn-primary">Send Inquiry</a>
+                <a asp-page="/Login" class="btn btn-outline-secondary">Login</a>
+            </div>
+        </div>
+
+        <form method="get" class="row g-2 mb-4">
+            <div class="col-md-5">
+                <input name="q" value="@Model.Q" class="form-control" placeholder="Search model, brand, color..." />
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary w-100">Search</button>
+            </div>
+        </form>
+
+        @if (Model.Cars.Any())
+        {
+            <div class="row">
+                @foreach (var car in Model.Cars)
+                {
+                    <div class="col-md-6 col-lg-4 mb-4">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h5 class="card-title">@car.Year @car.Brand @car.ModelName</h5>
+                                <p class="card-text mb-2">
+                                    <strong>Color:</strong> @car.Color<br />
+                                    <strong>Mileage:</strong> @car.Mileage.ToString("N0") km<br />
+                                    <strong>Price:</strong> @car.Price.ToString("C")
+                                </p>
+                                <span class="badge bg-success mb-3">@car.Status</span>
+                                <div class="d-flex gap-2">
+                                    <a asp-page="/Guest/CarDetails" asp-route-id="@car.CarId" class="btn btn-sm btn-outline-secondary">View Details</a>
+                                    <a asp-page="/Guest/Inquiry" asp-route-carId="@car.CarId" class="btn btn-sm btn-primary">Inquire</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-info">No cars available right now.</div>
+        }
+    </div>
+</body>
+</html>

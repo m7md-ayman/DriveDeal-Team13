@@ -1,0 +1,46 @@
+﻿@page
+@model DriveDeal_Team13.Pages.Guest.CarDetailsModel
+@{
+    ViewData["Title"] = "Car Details";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Car Details - DriveDeal</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="bg-light">
+    <div class="container py-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <a asp-page="/Guest/BrowseCars" class="btn btn-outline-secondary btn-sm">Back to Browse</a>
+            <a asp-page="/Login" class="btn btn-outline-secondary btn-sm">Login</a>
+        </div>
+        @if (Model.Car == null)
+        {
+            <div class="alert alert-warning">Car not found or no longer available.</div>
+        }
+        else
+        {
+            <div class="card">
+                <div class="card-body">
+                    <h1 class="h3">@Model.Car.Year @Model.Car.Brand @Model.Car.ModelName</h1>
+                    <p class="text-secondary">Available for inquiry</p>
+                    <dl class="row">
+                        <dt class="col-sm-4">Body Type</dt><dd class="col-sm-8">@Model.Car.BodyType</dd>
+                        <dt class="col-sm-4">Fuel Type</dt><dd class="col-sm-8">@Model.Car.FuelType</dd>
+                        <dt class="col-sm-4">Transmission</dt><dd class="col-sm-8">@Model.Car.Transmission</dd>
+                        <dt class="col-sm-4">Color</dt><dd class="col-sm-8">@Model.Car.Color</dd>
+                        <dt class="col-sm-4">Mileage</dt><dd class="col-sm-8">@Model.Car.Mileage.ToString("N0") km</dd>
+                        <dt class="col-sm-4">Asking Price</dt><dd class="col-sm-8">@Model.Car.Price.ToString("C")</dd>
+                    </dl>
+                    <a asp-page="/Guest/Inquiry" asp-route-carId="@Model.Car.CarId" class="btn btn-primary">Send Inquiry About This Car</a>
+                </div>
+            </div>
+        }
+    </div>
+</body>
+</html>

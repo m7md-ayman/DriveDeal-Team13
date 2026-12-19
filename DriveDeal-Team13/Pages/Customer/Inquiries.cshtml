@@ -1,0 +1,138 @@
+﻿@page
+@model DriveDeal_Team13.Pages.Customer.InquiriesModel
+@{
+    ViewData["Title"] = "My Inquiries";
+    Layout = "_CustomerLayout";
+}
+
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">My Inquiries</h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newInquiryModal">
+            New Inquiry
+        </button>
+    </div>
+</div>
+
+<div class="modal fade" id="newInquiryModal" tabindex="-1" aria-labelledby="newInquiryModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="newInquiryModalLabel">New Inquiry</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form method="post" asp-page-handler="NewInquiry">
+                    <div class="mb-3">
+                        <label asp-for="NewInquiry.CarId" class="form-label">Car (optional)</label>
+                        <select asp-for="NewInquiry.CarId" class="form-select">
+                            <option value="">General inquiry</option>
+                            @foreach (var car in Model.AvailableCars)
+                            {
+                                <option value="@car.CarId">@car.Year @car.ModelName - @car.Color</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="NewInquiry.Message" class="form-label">Message</label>
+                        <textarea asp-for="NewInquiry.Message" class="form-control" rows="4" required placeholder="What would you like to know?"></textarea>
+                        <span asp-validation-for="NewInquiry.Message" class="text-danger small"></span>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Submit Inquiry</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (Model.Inquiries.Any())
+{
+    <div class="table-responsive">
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Car</th>
+                    <th>Message</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var inquiry in Model.Inquiries)
+                {
+                    <tr>
+                        <td>@inquiry.Date.ToString("yyyy-MM-dd")</td>
+                        <td>@inquiry.Car</td>
+                        <td>@(inquiry.Message.Length > 50 ? inquiry.Message.Substring(0, 50) + "..." : inquiry.Message)</td>
+                        <td><span class="badge bg-@GetStatusBadgeClass(inquiry.Status)">@inquiry.Status</span></td>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#viewInquiryModal"
+                                    data-inquiry-id="@inquiry.InquiryId" data-inquiry-message="@inquiry.Message" data-inquiry-reply="@inquiry.Reply">
+                                View
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+else
+{
+    <div class="alert alert-info">
+        <h4>No inquiries yet</h4>
+        <p>You haven't made any inquiries yet. Click "New Inquiry" to create your first inquiry.</p>
+    </div>
+}
+
+<div class="modal fade" id="viewInquiryModal" tabindex="-1" aria-labelledby="viewInquiryModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="viewInquiryModalLabel">Inquiry Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="inquiryDetails"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const viewInquiryModal = document.getElementById('viewInquiryModal');
+            viewInquiryModal.addEventListener('show.bs.modal', function (event) {
+                const button = event.relatedTarget;
+                const message = button.getAttribute('data-inquiry-message');
+                const reply = button.getAttribute('data-inquiry-reply');
+                const modalBody = viewInquiryModal.querySelector('#inquiryDetails');
+                modalBody.innerHTML = `
+                    <h6>Message:</h6>
+                    <p>${message}</p>
+                    <h6>Reply:</h6>
+                    <p>${reply || 'No reply yet'}</p>
+                `;
+            });
+        });
+    </script>
+}
+
+@functions {
+    private string GetStatusBadgeClass(string status)
+    {
+        return status switch
+        {
+            "Pending" => "warning",
+            "Unassigned" => "warning",
+            "Assigned" => "info",
+            "Replied" => "success",
+            "Closed" => "secondary",
+            _ => "secondary"
+        };
+    }
+}

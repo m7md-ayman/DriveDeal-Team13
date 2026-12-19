@@ -1,0 +1,61 @@
+﻿@page
+@model DriveDeal_Team13.Pages.Customer.CarDetailsModel
+@{
+    ViewData["Title"] = "Car Details";
+    Layout = "_CustomerLayout";
+}
+
+@if (Model.Car == null)
+{
+    <div class="alert alert-warning">Car not found.</div>
+}
+else
+{
+    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2">@Model.Car.Year @Model.Car.Brand @Model.Car.ModelName</h1>
+        <a asp-page="/Customer/BrowseCars" class="btn btn-outline-secondary btn-sm">Back to Browse</a>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-7">
+            <div class="card mb-3">
+                <div class="card-header"><h5 class="mb-0">Car Information</h5></div>
+                <div class="card-body">
+                    <dl class="row mb-0">
+                        <dt class="col-sm-4">Brand</dt><dd class="col-sm-8">@Model.Car.Brand</dd>
+                        <dt class="col-sm-4">Model</dt><dd class="col-sm-8">@Model.Car.ModelName</dd>
+                        <dt class="col-sm-4">Year</dt><dd class="col-sm-8">@Model.Car.Year</dd>
+                        <dt class="col-sm-4">Body Type</dt><dd class="col-sm-8">@Model.Car.BodyType</dd>
+                        <dt class="col-sm-4">Fuel Type</dt><dd class="col-sm-8">@Model.Car.FuelType</dd>
+                        <dt class="col-sm-4">Transmission</dt><dd class="col-sm-8">@Model.Car.Transmission</dd>
+                        <dt class="col-sm-4">Color</dt><dd class="col-sm-8">@Model.Car.Color</dd>
+                        <dt class="col-sm-4">Mileage</dt><dd class="col-sm-8">@Model.Car.Mileage.ToString("N0") km</dd>
+                        <dt class="col-sm-4">Asking Price</dt><dd class="col-sm-8">@Model.Car.Price.ToString("C")</dd>
+                        <dt class="col-sm-4">Status</dt><dd class="col-sm-8"><span class="badge bg-@(Model.Car.Status == "Available" ? "success" : Model.Car.Status == "Reserved" ? "warning" : "secondary")">@Model.Car.Status</span></dd>
+                        <dt class="col-sm-4">Chassis No.</dt><dd class="col-sm-8">@Model.Car.ChassisNumber</dd>
+                        <dt class="col-sm-4">Plate No.</dt><dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.Car.PlateNumber) ? "N/A" : Model.Car.PlateNumber)</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="card mb-3">
+                <div class="card-header"><h5 class="mb-0">Actions</h5></div>
+                <div class="card-body">
+                    @if (Model.Car.Status == "Available")
+                    {
+                        <p class="text-secondary">Interested in this car? Send an inquiry or book a test drive.</p>
+                        <div class="d-grid gap-2">
+                            <a asp-page="/Customer/Inquiries" asp-route-carId="@Model.Car.CarId" class="btn btn-primary">Send Inquiry</a>
+                            <a asp-page="/Customer/TestDrives" asp-route-carId="@Model.Car.CarId" class="btn btn-outline-primary">Book Test Drive</a>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="alert alert-warning mb-0">This car is not currently available for booking.</div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}

@@ -1,0 +1,104 @@
+@page "/Admin/CustomerAssignments"
+@model DriveDeal_Team13.Pages.Admin.CustomerAssignmentsModel
+@{ ViewData["Title"] = "Assign Customers"; }
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+        <h1 class="h2">Assign Customers to Sales Agents</h1>
+        <p class="text-secondary mb-0">Balance customer accounts across active sales agents.</p>
+    </div>
+    <a class="btn btn-outline-primary" asp-page="/Admin/Accounts" asp-route-tab="Customers">Manage Customer Accounts</a>
+</div>
+
+@if (TempData["Notice"] is string notice) { <div class="alert alert-success" role="status">@notice</div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+@if (Model.DatabaseError is not null) { <div class="alert alert-danger" role="alert">@Model.DatabaseError</div> }
+
+<div class="row g-3 mb-4">
+    @foreach (var agent in Model.Agents.OrderByDescending(a => a.Status == "Active").ThenBy(a => a.FirstName))
+    {
+        <div class="col-sm-6 col-lg-4 col-xl-2">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start gap-1">
+                        <div class="small fw-medium text-truncate" title="@agent.FullName">@agent.FullName</div>
+                        <span class="badge @(agent.Status == "Active" ? "text-bg-success" : "text-bg-secondary")">@agent.Status</span>
+                    </div>
+                    <div class="fs-4 fw-semibold mt-1">@agent.CustomerCount</div>
+                    <small class="text-secondary">customers</small>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<form method="get" class="card card-body mb-4">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-5">
+            <label asp-for="Search" class="form-label">Search customer or email</label>
+            <input asp-for="Search" class="form-control" placeholder="e.g. Alex, nina.patel..." />
+        </div>
+        <div class="col-md-4">
+            <label asp-for="AgentFilter" class="form-label">Current sales agent</label>
+            <select asp-for="AgentFilter" class="form-select">
+                <option value="">All sales agents</option>
+                @foreach (var a in Model.Agents)
+                {
+                    <option value="@a.Id">@a.FullName @(a.Status == "Suspended" ? "(Suspended)" : "") — @a.CustomerCount</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button class="btn btn-outline-primary w-100" type="submit">Filter</button>
+            <a class="btn btn-outline-secondary" asp-page="/Admin/CustomerAssignments">Reset</a>
+        </div>
+    </div>
+</form>
+
+<section class="card">
+    <div class="card-header bg-white d-flex justify-content-between">
+        <h2 class="h5 mb-0">Customer assignments</h2>
+        <span class="text-secondary small">@Model.Customers.Count of @Model.TotalCustomers customers</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-striped align-middle mb-0">
+            <thead>
+                <tr><th>ID</th><th>Customer</th><th>Email</th><th>Status</th><th>Current Agent</th><th>Assigned By Admin</th><th>Reassign Agent</th></tr>
+            </thead>
+            <tbody>
+                @if (Model.Customers.Count == 0)
+                {
+                    <tr><td colspan="7" class="text-center text-secondary py-4">No matching customers found.</td></tr>
+                }
+                else
+                {
+                    @foreach (var c in Model.Customers)
+                    {
+                        <tr>
+                            <td>@c.Id</td>
+                            <td class="fw-medium">@c.FullName</td>
+                            <td>@c.Email</td>
+                            <td><span class="badge @(c.Status == "Active" ? "text-bg-success" : "text-bg-secondary")">@c.Status</span></td>
+                            <td>@c.AssignedAgentName</td>
+                            <td>@c.AssignedAdminName</td>
+                            <td>
+                                <form method="post" asp-page-handler="Assign" class="d-flex gap-2">
+                                    <input type="hidden" name="customerId" value="@c.Id" />
+                                    <input type="hidden" name="AgentFilter" value="@Model.AgentFilter" />
+                                    <input type="hidden" name="Search" value="@Model.Search" />
+                                    <select name="agentId" class="form-select form-select-sm" style="min-width: 170px;" required>
+                                        @foreach (var opt in Model.ActiveAgents)
+                                        {
+                                            <option value="@opt.Id" selected="@(opt.Id == c.AssignedAgentId)">@opt.Label</option>
+                                        }
+                                    </select>
+                                    <button class="btn btn-sm btn-primary text-nowrap" type="submit">Assign</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

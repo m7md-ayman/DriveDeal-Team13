@@ -1,0 +1,24 @@
+@page "/Agent/Sales"
+@model DriveDeal_Team13.Pages.Agent.SalesModel
+@{ ViewData["Title"] = "My Sales"; }
+<div class="d-flex justify-content-between align-items-center mb-3"><h1 class="h2">My Sales</h1><a asp-page="/Agent/RecordSale" class="btn btn-primary">Record Sale</a></div>
+@if (TempData["Notice"] is string notice) { <div class="alert alert-success">@notice</div> }
+@if (Model.DatabaseError != null) { <div class="alert alert-danger">@Model.DatabaseError</div> }
+<div class="card"><div class="card-body"><form method="get" class="row g-2 align-items-end">
+    <div class="col-md-3"><label asp-for="Search" class="form-label">Search customer or car</label><input asp-for="Search" class="form-control" /></div>
+    <div class="col-md-2"><label asp-for="PaymentType" class="form-label">Payment</label><select asp-for="PaymentType" class="form-select"><option>All</option><option>Cash</option><option>Installment</option></select></div>
+    <div class="col-md-2"><label asp-for="Status" class="form-label">Status</label><select asp-for="Status" class="form-select"><option>All</option><option>Active</option><option>Completed</option><option>Reserved</option></select></div>
+    <div class="col-md-2"><label asp-for="From" class="form-label">From</label><input asp-for="From" type="date" class="form-control" /></div>
+    <div class="col-md-2"><label asp-for="To" class="form-label">To</label><input asp-for="To" type="date" class="form-control" /></div>
+    <div class="col-md-1"><button class="btn btn-outline-primary w-100">Go</button></div>
+</form></div>
+<div class="table-responsive"><table class="table table-striped align-middle mb-0">
+    <thead><tr><th>Date</th><th>Customer</th><th>Car</th><th>Price</th><th>Payment type</th><th>Remaining</th><th>Status</th><th>Details</th></tr></thead>
+    <tbody>
+        @foreach (var sale in Model.Sales) {
+            <tr><td>@sale.Date.ToString("dd MMM yyyy")</td><td>@sale.Customer</td><td>@sale.Car</td><td>$@sale.Price.ToString("N2")</td><td>@sale.PaymentType</td><td>$@sale.Balance.ToString("N2")</td><td><span class="badge text-bg-light border">@sale.Status</span></td>
+            <td><details><summary class="text-primary">View details</summary><small>Sale #@sale.Id<br />Paid: $@sale.Paid.ToString("N2")<br />Balance: $@sale.Balance.ToString("N2")</small></details></td></tr>
+        }
+        @if (Model.Sales.Count == 0) { <tr><td colspan="8" class="text-center text-secondary">No matching sales.</td></tr> }
+    </tbody>
+</table></div></div>

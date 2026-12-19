@@ -1,0 +1,72 @@
+﻿@page
+@model DriveDeal_Team13.Pages.Guest.InquiryModel
+@{
+    ViewData["Title"] = "Guest Inquiry";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Guest Inquiry - DriveDeal</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="bg-light">
+    <div class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-md-8 col-lg-6">
+                <div class="card shadow-sm">
+                    <div class="card-body p-4">
+                        <h1 class="h3 mb-3">Contact DriveDeal</h1>
+                        <p class="text-secondary">Send an inquiry as a guest. No account needed.</p>
+
+                        @if (!string.IsNullOrWhiteSpace(Model.Message))
+                        {
+                            <div class="alert alert-success">@Model.Message</div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+                        {
+                            <div class="alert alert-danger">@Model.ErrorMessage</div>
+                        }
+
+                        <form method="post">
+                            <div class="mb-3">
+                                <label asp-for="GuestName" class="form-label">Your Name</label>
+                                <input asp-for="GuestName" class="form-control" required />
+                                <span asp-validation-for="GuestName" class="text-danger small"></span>
+                            </div>
+                            <div class="mb-3">
+                                <label asp-for="GuestEmail" class="form-label">Your Email</label>
+                                <input asp-for="GuestEmail" type="email" class="form-control" required />
+                                <span asp-validation-for="GuestEmail" class="text-danger small"></span>
+                            </div>
+                            <div class="mb-3">
+                                <label asp-for="CarId" class="form-label">Car (optional)</label>
+                                <select asp-for="CarId" class="form-select">
+                                    <option value="">General inquiry</option>
+                                    @foreach (var car in Model.AvailableCars)
+                                    {
+                                        <option value="@car.CarId">@car.Year @car.ModelName - @car.Color</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label asp-for="InquiryMessage" class="form-label">Message</label>
+                                <textarea asp-for="InquiryMessage" class="form-control" rows="4" required placeholder="What would you like to know?"></textarea>
+                                <span asp-validation-for="InquiryMessage" class="text-danger small"></span>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <button type="submit" class="btn btn-primary">Send Inquiry</button>
+                                <a asp-page="/Login" class="btn btn-outline-secondary">Back to Login</a>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

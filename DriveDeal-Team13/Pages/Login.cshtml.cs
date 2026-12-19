@@ -25,7 +25,14 @@ public sealed class LoginModel : PageModel
     public IActionResult OnGet()
     {
         if (HttpContext.Session.GetString("UserRole") == "Owner") return RedirectToPage("/Owner/Dashboard");
-        if (HttpContext.Session.GetString("UserRole") is "Customer" or "Admin" or "Sales_Agent") return RedirectToPage("/AccountWelcome");
+
+        if (HttpContext.Session.GetString("UserRole") == "Admin")
+            return RedirectToPage("/Admin/Dashboard");
+        if (HttpContext.Session.GetString("UserRole") == "Sales_Agent")
+            return RedirectToPage("/Agent/Dashboard");
+
+        if (HttpContext.Session.GetString("UserRole") == "Customer")
+            return RedirectToPage("/AccountWelcome");
         try { var summary = store.GetLoginSummary(); CarsSold = summary.CarsSold; Revenue = summary.Revenue; }
         catch { DatabaseError = "DriveDeal could not connect to the Test database. Check the connection settings and SQL Server availability, then try again."; }
         return Page();
@@ -52,7 +59,15 @@ public sealed class LoginModel : PageModel
             HttpContext.Session.SetString("UserName", account.FullName);
             HttpContext.Session.SetString("Username", account.Username);
             HttpContext.Session.SetString("UserRole", account.Role);
-            if (account.Role == "Owner") return RedirectToPage("/Owner/Dashboard");
+            if (account.Role == "Owner")
+                return RedirectToPage("/Owner/Dashboard");
+
+            if (account.Role == "Admin")
+                return RedirectToPage("/Admin/Dashboard");
+
+            if (account.Role == "Sales_Agent")
+                return RedirectToPage("/Agent/Dashboard");
+
             return RedirectToPage("/AccountWelcome");
         }
         catch

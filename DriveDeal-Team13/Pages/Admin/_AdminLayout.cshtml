@@ -1,0 +1,52 @@
+@{
+    var name = Context.Session.GetString("UserName") ?? "Administrator";
+    var initials = string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(x => x[0])).ToUpperInvariant();
+    var path = Context.Request.Path.Value?.ToLowerInvariant() ?? "";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] · DriveDeal</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar bg-dark text-light p-3 p-lg-4">
+            <a class="navbar-brand text-light fw-semibold mb-3" asp-page="/Admin/Dashboard">DriveDeal <span class="d-block small text-secondary fw-normal">SHOWROOM OFFICE</span></a>
+            <div class="sidebar-user border-top border-bottom border-secondary py-3 mb-3">
+                <span class="avatar bg-secondary text-white">@initials</span>
+                <span class="min-w-0"><strong class="d-block text-truncate">@name</strong><small class="text-secondary">Administrator</small></span>
+            </div>
+            <span class="small text-uppercase text-secondary fw-semibold mb-2">Admin workspace</span>
+            <nav class="owner-nav nav flex-column overflow-y-auto" style="min-height: 0;" aria-label="Administrator pages">
+                <a class="nav-link @(path.EndsWith("/admin/dashboard") ? "active" : "")" asp-page="/Admin/Dashboard">Dashboard</a>
+                <a class="nav-link @(path.EndsWith("/admin/accounts") ? "active" : "")" asp-page="/Admin/Accounts">Manage Accounts</a>
+                <a class="nav-link @(path.EndsWith("/admin/brands") ? "active" : "")" asp-page="/Admin/Brands">Manage Brands</a>
+                <a class="nav-link @(path.EndsWith("/admin/carmodels") ? "active" : "")" asp-page="/Admin/CarModels">Car Models</a>
+                <a class="nav-link @(path.EndsWith("/admin/cars") ? "active" : "")" asp-page="/Admin/Cars">Manage Cars</a>
+                <a class="nav-link @(path.EndsWith("/admin/inspections") ? "active" : "")" asp-page="/Admin/Inspections">Car Inspections</a>
+                <a class="nav-link @(path.EndsWith("/admin/customerassignments") ? "active" : "")" asp-page="/Admin/CustomerAssignments">Assign Customers</a>
+                <a class="nav-link @(path.EndsWith("/admin/inquiryassignments") ? "active" : "")" asp-page="/Admin/InquiryAssignments">Assign Inquiries</a>
+                <a class="nav-link @(path.EndsWith("/admin/salesoverview") ? "active" : "")" asp-page="/Admin/SalesOverview">Sales Overview</a>
+                <a class="nav-link @(path.EndsWith("/admin/profile") ? "active" : "")" asp-page="/Admin/Profile">Profile</a>
+            </nav>
+            <div class="sidebar-bottom mt-auto pt-3">
+                <p class="small text-secondary mb-2">Figures are read from the showroom database.</p>
+                <a asp-page="/Logout" class="nav-link text-light px-0">Log out</a>
+            </div>
+        </aside>
+        <div class="main-column min-vh-100 d-flex flex-column">
+            <header class="navbar bg-white border-bottom px-3 px-lg-4">
+                <span class="navbar-text text-dark fw-medium">DriveDeal <span class="text-secondary">/</span> @ViewData["Title"]</span>
+                <span class="badge text-bg-light border">SQL Server · Admin</span>
+            </header>
+            <main id="main-content" class="container-fluid p-3 p-lg-4" role="main">@RenderBody()</main>
+            <footer class="border-top bg-white text-secondary small px-3 px-lg-4 py-3 mt-auto">DriveDeal · Admin workspace</footer>
+        </div>
+    </div>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

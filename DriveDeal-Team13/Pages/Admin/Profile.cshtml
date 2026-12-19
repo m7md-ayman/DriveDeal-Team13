@@ -1,0 +1,93 @@
+@page "/Admin/Profile"
+@model DriveDeal_Team13.Pages.Admin.ProfileModel
+@{ ViewData["Title"] = "Profile"; }
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+        <h1 class="h2">Profile</h1>
+        <p class="text-secondary mb-0">Update your administrator contact details and password.</p>
+    </div>
+    <span class="badge text-bg-primary">Administrator access</span>
+</div>
+
+@if (TempData["Notice"] is string notice) { <div class="alert alert-success" role="status">@notice</div> }
+@if (Model.DatabaseError is not null) { <div class="alert alert-danger" role="alert">@Model.DatabaseError</div> }
+<div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+<div class="row g-4">
+    <section class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-body">
+                <span class="badge text-bg-secondary mb-3">SHOWROOM ADMINISTRATOR</span>
+                <h2 class="h4">@Model.AdminName</h2>
+                <p class="text-secondary mb-2">Admin account · ID @Model.AdminId.ToString("D4")</p>
+                @if (Model.Profile is not null)
+                {
+                    <hr />
+                    <dl class="row small mb-0">
+                        <dt class="col-5 text-secondary">Username</dt>
+                        <dd class="col-7">@Model.Profile.Username</dd>
+                        <dt class="col-5 text-secondary">Status</dt>
+                        <dd class="col-7"><span class="badge @(Model.Profile.AccountStatus == "Active" ? "text-bg-success" : "text-bg-secondary")">@Model.Profile.AccountStatus</span></dd>
+                        <dt class="col-5 text-secondary">Reporting to</dt>
+                        <dd class="col-7">@(string.IsNullOrWhiteSpace(Model.Profile.OwnerName) ? $"Owner #{Model.Profile.OwnerId}" : Model.Profile.OwnerName)</dd>
+                    </dl>
+                }
+                <hr />
+                <p class="small text-secondary mb-0">Passwords are stored as salted SHA-256 hashes.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="col-lg-8">
+        <div class="card mb-4">
+            <div class="card-header bg-white"><h2 class="h5 mb-0">Contact details</h2></div>
+            <div class="card-body">
+                <form method="post" asp-page-handler="Save">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="FirstName" class="form-label">First name</label>
+                            <input asp-for="FirstName" class="form-control" maxlength="50" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="LastName" class="form-label">Last name</label>
+                            <input asp-for="LastName" class="form-control" maxlength="50" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Email" class="form-label">Email address</label>
+                            <input asp-for="Email" type="email" class="form-control" maxlength="255" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Phone" class="form-label">Phone number</label>
+                            <input asp-for="Phone" class="form-control" maxlength="20" />
+                        </div>
+                    </div>
+                    <button class="btn btn-primary" type="submit">Save changes</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header bg-white"><h2 class="h5 mb-0">Change password</h2></div>
+            <div class="card-body">
+                <form method="post" asp-page-handler="Password">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label asp-for="CurrentPassword" class="form-label">Current password</label>
+                            <input asp-for="CurrentPassword" type="password" class="form-control" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="NewPassword" class="form-label">New password</label>
+                            <input asp-for="NewPassword" type="password" class="form-control" minlength="8" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="ConfirmPassword" class="form-label">Confirm password</label>
+                            <input asp-for="ConfirmPassword" type="password" class="form-control" minlength="8" required />
+                        </div>
+                    </div>
+                    <button class="btn btn-outline-primary" type="submit">Update password</button>
+                </form>
+            </div>
+        </div>
+    </section>
+</div>

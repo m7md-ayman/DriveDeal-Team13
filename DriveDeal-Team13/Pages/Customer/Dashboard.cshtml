@@ -1,0 +1,99 @@
+﻿@page
+@model DriveDeal_Team13.Pages.Customer.DashboardModel
+@{
+    ViewData["Title"] = "Customer Dashboard";
+    Layout = "_CustomerLayout";
+}
+
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">Customer Dashboard</h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <div class="btn-group me-2">
+            <span class="btn btn-sm btn-outline-secondary">@Model.CustomerName</span>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="alert alert-info">
+            <h4>Welcome back, @Model.CustomerName!</h4>
+            <p class="mb-0">Browse available cars, send inquiries, and schedule test drives.</p>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-12">
+        <h2>Available Cars</h2>
+        @if (Model.AvailableCars.Any())
+        {
+            <div class="row">
+                @foreach (var car in Model.AvailableCars)
+                {
+                    <div class="col-md-6 col-lg-4 mb-4">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h5 class="card-title">@car.Year @car.ModelName</h5>
+                                <p class="card-text">
+                                    <strong>Color:</strong> @car.Color<br>
+                                    <strong>Mileage:</strong> @car.Mileage.ToString("N0") km<br>
+                                    <strong>Price:</strong> @car.Price.ToString("C")<br>
+                                    <strong>Status:</strong> <span class="badge bg-success">@car.Status</span>
+                                </p>
+                                <div class="d-flex gap-2">
+                                    <a asp-page="/Customer/Inquiries" asp-route-carId="@car.CarId" class="btn btn-primary btn-sm">Inquire</a>
+                                    <a asp-page="/Customer/TestDrives" asp-route-carId="@car.CarId" class="btn btn-outline-primary btn-sm">Test Drive</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-warning">
+                <p>No cars currently available. Please check back later.</p>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <h2>Recent Inquiries</h2>
+        @if (Model.RecentInquiries.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Car</th>
+                            <th>Status</th>
+                            <th>Reply</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var inquiry in Model.RecentInquiries)
+                        {
+                            <tr>
+                                <td>@inquiry.Date.ToString("yyyy-MM-dd")</td>
+                                <td>@inquiry.Car</td>
+                                <td><span class="badge bg-info">@inquiry.Status</span></td>
+                                <td>@(inquiry.Reply ?? "No reply yet")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-info">
+                <p>No inquiries yet. <a asp-page="/Customer/Inquiries">Create your first inquiry</a>.</p>
+            </div>
+        }
+    </div>
+</div>

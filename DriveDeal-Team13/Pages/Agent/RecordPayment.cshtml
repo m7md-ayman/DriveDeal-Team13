@@ -1,0 +1,32 @@
+@page "/Agent/RecordPayment"
+@model DriveDeal_Team13.Pages.Agent.RecordPaymentModel
+@{ ViewData["Title"] = "Record Payment"; }
+<h1 class="h2">Record Payment</h1>
+<p class="text-secondary">Record a payment or mark a scheduled installment as paid.</p>
+@if (Model.DatabaseError != null) { <div class="alert alert-danger">@Model.DatabaseError</div> }
+<div class="row g-3">
+    <div class="col-lg-8"><div class="card"><div class="card-body">
+        <form method="post" asp-page-handler="Save">
+            <div asp-validation-summary="All" class="text-danger mb-3"></div>
+            <div class="mb-3"><label asp-for="SaleId" class="form-label">Sale</label><select asp-for="SaleId" class="form-select" required><option value="0">Select sale</option>
+                @foreach (var sale in Model.Sales) { <option value="@sale.Id">Sale #@sale.Id — @sale.Customer — $@sale.Balance.ToString("N2") remaining</option> }
+            </select></div>
+            <div class="mb-3"><label asp-for="PendingId" class="form-label">Scheduled installment (optional)</label><select asp-for="PendingId" class="form-select"><option value="0">New payment (enter amount below)</option>
+                @foreach (var due in Model.PendingPayments) { <option value="@due.Id">Sale #@due.SaleId — @due.Purpose — $@due.Amount.ToString("N2")</option> }
+            </select><div class="form-text">Choose an installment for the same sale. Its saved amount will be used automatically.</div></div>
+            <div class="row g-3 mb-3">
+                <div class="col-md-6"><label asp-for="Amount" class="form-label">New payment amount ($)</label><input asp-for="Amount" class="form-control" type="number" min="0" step="0.01" /></div>
+                <div class="col-md-6"><label asp-for="PaymentDate" class="form-label">Payment date</label><input asp-for="PaymentDate" class="form-control" type="date" required /></div>
+            </div>
+            <div class="mb-3"><label asp-for="PaymentPurpose" class="form-label">Payment purpose</label><select asp-for="PaymentPurpose" class="form-select"><option>Installment</option><option>Down payment</option><option>Full payment</option><option>Other</option></select></div>
+            <div class="d-flex justify-content-end gap-2"><a asp-page="/Agent/Sales" class="btn btn-outline-secondary">Cancel</a>
+                    <button class="btn btn-outline-primary" asp-page-handler="Preview" formnovalidate>Show Balance</button>
+                    <button class="btn btn-primary" type="submit">Record Payment</button></div>
+        </form>
+    </div></div></div>
+    <div class="col-lg-4"><div class="card"><div class="card-header bg-white">Balance preview</div><div class="card-body">
+        @foreach (var sale in Model.Sales.Where(x => x.Balance > 0).Take(8))
+        { <div class="d-flex justify-content-between border-bottom py-2"><span>Sale #@sale.Id</span><strong>$@sale.Balance.ToString("N2")</strong></div> }
+        <p class="text-secondary small mt-3 mb-0">Remaining = final price − paid payments.</p>
+    </div></div></div>
+</div>
