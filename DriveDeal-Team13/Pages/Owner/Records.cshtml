@@ -5,11 +5,23 @@
     ViewData["OwnerName"] = Model.OwnerName;
     var editFields = Model.Fields.Where(field => field.Type != "status").ToList();
     var inputIndex = 0;
+    var tableColumnCount = Model.Entity == "Brands" || Model.Entity == "Inquiries" ? 6 : Model.Fields.Count + 2 - Model.Fields.Count(field => field.Name == "Last_Name") - (Model.Entity == "Cars" ? 1 : 0);
+    var modalWidthClass = Model.Entity == "Brands" ? "dd-modal-compact" : (Model.Entity == "Cars" || Model.Entity == "Sales" ? "dd-modal-wide" : "dd-modal-medium");
+
+    string DisplayOrUnderscore(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return "_";
+        }
+
+        return value;
+    }
 }
 
-<div class="mb-4 pb-3 border-bottom dd-owner-page-heading">
+<div class="dd-page-heading pb-3 border-bottom">
     <h1 class="h2">Database records</h1>
-    <p class="text-secondary mb-0">Create, update, or remove records in Test.</p>
+    <p class="text-secondary mb-0">Create, update, or remove showroom records.</p>
 </div>
 
 @if (TempData["Notice"] is string notice)
@@ -27,40 +39,79 @@
     <div class="alert alert-danger" role="alert">@Model.DatabaseError</div>
 }
 
-<form method="get" class="card card-body mb-4">
-    <label for="entity" class="form-label">Record type</label>
-    <div class="d-flex gap-2">
-        <select asp-for="Entity" class="form-select">
-            @foreach (var entity in Model.Entities)
-            {
-                <option value="@entity">@entity</option>
-            }
-        </select>
-        <button class="btn btn-outline-primary" type="submit">Show</button>
-    </div>
-</form>
+<nav class="dd-record-tabs" aria-label="Record types">
+    @foreach (var entity in Model.Entities)
+    {
+        <a class="dd-record-tab" asp-page="/Owner/Records" asp-route-entity="@entity" aria-current="@(entity == Model.Entity ? "page" : null)">@entity</a>
+    }
+</nav>
 
 <section class="card mb-4 dd-owner-record-list">
-    <div class="card-header bg-white">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
         <h2 class="h5 mb-0">@Model.Entity</h2>
+        <button class="btn btn-primary btn-sm text-nowrap d-inline-flex align-items-center gap-1" type="button" data-add-record><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M4 12h16" /></svg>Add @Model.Entity</button>
     </div>
     <div class="table-responsive">
-        <table class="table table-striped align-middle mb-0">
+        <table class="table table-striped align-middle mb-0 dd-record-table" data-entity="@Model.Entity">
             <thead>
-                <tr>
-                    <th>ID</th>
-                    @foreach (var field in Model.Fields)
-                    {
-                        <th>@field.Label</th>
-                    }
-                    <th>Actions</th>
-                </tr>
+                @if (Model.Entity == "Brands")
+                {
+                    <tr><th>ID</th><th>Brand name</th><th>Models</th><th>Cars</th><th>Added by</th><th class="dd-record-actions-heading">Actions</th></tr>
+                }
+                else if (Model.Entity == "Inquiries")
+                {
+                    <tr><th>ID</th><th>Sender</th><th>Car</th><th>Date</th><th>Status</th><th class="dd-record-actions-heading">Actions</th></tr>
+                }
+                else
+                {
+                    <tr>
+                        <th>ID</th>
+                        @for (var i = 0; i < Model.Fields.Count; i++)
+                        {
+                            var field = Model.Fields[i];
+                            if (field.Name == "Last_Name" || (Model.Entity == "Cars" && field.Name == "Plate_Number"))
+                            {
+                                continue;
+                            }
+                            if (field.Name == "First_Name" || (Model.Entity == "Cars" && field.Name == "Chassis_Number"))
+                            {
+                                if (field.Name == "First_Name")
+                                {
+                                    <th>Name</th>
+                                }
+                                else
+                                {
+                                    <th>Chassis / plate</th>
+                                }
+                                i++;
+                            }
+                            else
+                            {
+                                var heading = field.Label;
+                                if (field.Name == "Manufacturing_Year") heading = "Year";
+                                else if (field.Name == "Transmission") heading = "Trans.";
+                                else if (field.Name == "Asking_Price" || field.Name == "Final_Price") heading = "Price";
+                                else if (field.Name == "Reservation_Expiry") heading = "Expiry";
+                                else if (field.Name == "Payment_Type") heading = "Payment";
+                                else if (field.Name == "Agent_ID") heading = "Agent";
+                                else if (field.Name == "Test_Date" || field.Name == "Date_Sent") heading = "Date";
+                                else if (field.Name == "Test_Time") heading = "Time";
+                                else if (field.Name == "Car_ID") heading = "Car";
+                                else if (field.Name == "Customer_ID") heading = "Customer";
+                                else if (field.Name == "Sale_ID") heading = "Sale";
+                                else if (field.Name == "Model_ID") heading = "Model";
+                                <th>@heading</th>
+                            }
+                        }
+                        <th class="dd-record-actions-heading">Actions</th>
+                    </tr>
+                }
             </thead>
             <tbody>
                 @if (Model.Rows.Count == 0)
                 {
                     <tr>
-                        <td colspan="@(Model.Fields.Count + 2)" class="text-center text-secondary py-4">
+                        <td colspan="@tableColumnCount" class="text-center text-secondary py-4">
                             No @Model.Entity.ToLowerInvariant() records are recorded yet.
                         </td>
                     </tr>
@@ -69,49 +120,115 @@
                 {
                     @foreach (var row in Model.Rows)
                     {
-                        <tr>
-                            <td>@row.Key</td>
-                            @for (var i = 0; i < Model.Fields.Count; i++)
+                        var displayCar = "_";
+                        var senderName = "_";
+                        var senderType = "";
+                        if (Model.Entity == "Inquiries")
+                        {
+                            if (!string.IsNullOrWhiteSpace(row.Values[4]) && Model.DisplayOptions.TryGetValue("Guests", out var guestOptions))
                             {
-                                var field = Model.Fields[i];
-                                if (field.Type == "status")
+                                senderType = "Guest";
+                                var guest = guestOptions.FirstOrDefault(option => option.Value == row.Values[4]);
+                                senderName = guest == null ? "_" : DisplayOrUnderscore(guest.Label);
+                            }
+                            else if (!string.IsNullOrWhiteSpace(row.Values[7]) && Model.DisplayOptions.TryGetValue("Customers", out var customerOptions))
+                            {
+                                senderType = "Customer";
+                                var customer = customerOptions.FirstOrDefault(option => option.Value == row.Values[7]);
+                                senderName = customer == null ? "_" : DisplayOrUnderscore(customer.Label);
+                            }
+                            if (!string.IsNullOrWhiteSpace(row.Values[8]) && Model.DisplayOptions.TryGetValue("Cars", out var carOptions))
+                            {
+                                var car = carOptions.FirstOrDefault(option => option.Value == row.Values[8]);
+                                displayCar = car == null ? "_" : DisplayOrUnderscore(car.Label);
+                            }
+                        }
+                        <tr>
+                            @if (Model.Entity == "Brands")
+                            {
+                                <td class="text-secondary">@row.Key</td>
+                                <td><strong>@DisplayOrUnderscore(row.Values[0])</strong></td>
+                                <td class="dd-tabular">@DisplayOrUnderscore(row.Values[1])</td>
+                                <td class="dd-tabular">@DisplayOrUnderscore(row.Values[2])</td>
+                                <td>@DisplayOrUnderscore(row.Values[3])</td>
+                            }
+                            else
+                            {
+                            <td>@row.Key</td>
+                            @if (Model.Entity == "Inquiries")
+                            {
+                                <td class="dd-record-sender">
+                                    <span class="dd-record-sender-name">@senderName</span>
+                                    @if (!string.IsNullOrWhiteSpace(senderType))
+                                    {
+                                        <span class="dd-record-sender-type">@senderType</span>
+                                    }
+                                </td>
+                                <td>@displayCar</td>
+                                <td>@DisplayOrUnderscore(row.Values[2])</td>
+                                <td><span class="badge text-bg-light border">@DisplayOrUnderscore(row.Values[3])</span></td>
+                            }
+                            else
+                            {
+                                @for (var i = 0; i < Model.Fields.Count; i++)
                                 {
-                                    <td>
-                                        <form method="post" asp-page-handler="ToggleCustomerStatus">
-                                            <input type="hidden" name="Entity" value="@Model.Entity" />
-                                            <input type="hidden" name="RecordId" value="@row.Key" />
-                                            <button type="submit"
-                                                    class="btn btn-sm @(row.Values[i] == "Active" ? "btn-success" : "btn-secondary")"
-                                                    aria-label="Change account status">
-                                                @row.Values[i]
-                                            </button>
-                                        </form>
-                                    </td>
-                                }
-                                else if (field.Options is not null && Model.Options.TryGetValue(field.Options, out var options))
-                                {
-                                    var optionLabel = options.FirstOrDefault(x => x.Value == row.Values[i])?.Label;
-                                    <td>@(optionLabel is null || optionLabel == row.Values[i] ? row.Values[i] : $"{optionLabel} ({row.Values[i]})")</td>
-                                }
-                                else
-                                {
-                                    <td>@row.Values[i]</td>
+                                    var field = Model.Fields[i];
+                                    if (field.Name == "Last_Name" || (Model.Entity == "Cars" && field.Name == "Plate_Number"))
+                                    {
+                                        continue;
+                                    }
+                                    if (field.Name == "First_Name" || (Model.Entity == "Cars" && field.Name == "Chassis_Number"))
+                                    {
+                                        if (field.Name == "First_Name")
+                                        {
+                                            <td>@DisplayOrUnderscore(row.Values[i] + " " + row.Values[i + 1])</td>
+                                        }
+                                        else
+                                        {
+                                            <td class="dd-record-car-identifiers"><span>@DisplayOrUnderscore(row.Values[i])</span><small class="text-secondary">@DisplayOrUnderscore(row.Values[i + 1])</small></td>
+                                        }
+                                        i++;
+                                        continue;
+                                    }
+                                    if (field.Type == "status")
+                                    {
+                                        <td>
+                                            <form method="post" asp-page-handler="ToggleCustomerStatus">
+                                                <input type="hidden" name="Entity" value="@Model.Entity" />
+                                                <input type="hidden" name="RecordId" value="@row.Key" />
+                                            <button type="submit" class="btn btn-sm @(row.Values[i] == "Active" ? "btn-success dd-status-active" : "btn-secondary dd-status-suspended")" aria-label="Change account status">@DisplayOrUnderscore(row.Values[i])</button>
+                                            </form>
+                                        </td>
+                                    }
+                                    else if (field.Options is not null && Model.DisplayOptions.TryGetValue(field.Options, out var options))
+                                    {
+                                        var optionLabel = options.FirstOrDefault(option => option.Value == row.Values[i])?.Label;
+                                        <td class="@(field.Name == "Email" ? "dd-record-long-text" : "")">@DisplayOrUnderscore(optionLabel)</td>
+                                    }
+                                    else
+                                    {
+                                        <td class="@(field.Name == "Email" ? "dd-record-long-text" : "")">@DisplayOrUnderscore(row.Values[i])</td>
+                                    }
                                 }
                             }
-                            <td>
-                                <div class="d-flex gap-2">
-                                    <a class="btn btn-sm btn-outline-primary"
-                                       asp-page="/Owner/Records"
-                                       asp-route-entity="@Model.Entity"
-                                       asp-route-edit="@row.Key">
-                                        Edit
+                            }
+                            <td class="dd-record-actions">
+                                <div class="d-flex align-items-center gap-1">
+                                    @if (Model.Entity == "Inquiries")
+                                    {
+                                        <button class="btn btn-sm btn-outline-secondary" type="button" data-inquiry-show
+                                                data-inquiry-sender="@senderName (@senderType)" data-inquiry-car="@displayCar"
+                                                data-inquiry-date="@DisplayOrUnderscore(row.Values[2])" data-inquiry-status="@DisplayOrUnderscore(row.Values[3])"
+                                                data-inquiry-message="@DisplayOrUnderscore(row.Values[0])" data-inquiry-reply="@DisplayOrUnderscore(row.Values[1])">
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>Show
+                                        </button>
+                                    }
+                                    <a class="btn dd-record-icon-button" asp-page="/Owner/Records" asp-route-entity="@Model.Entity" asp-route-edit="@row.Key" aria-label="Edit record">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" /></svg>
                                     </a>
-                                    <form method="post"
-                                          asp-page-handler="Delete"
-                                          onsubmit="return confirm('Delete this record?');">
-                                        <input type="hidden" name="Entity" value="@Model.Entity" />
-                                        <input type="hidden" name="RecordId" value="@row.Key" />
-                                        <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+                                    <form method="post" asp-page-handler="Delete" onsubmit="return confirm('Delete this record?');">
+                                        <input type="hidden" name="Entity" value="@Model.Entity" /><input type="hidden" name="RecordId" value="@row.Key" />
+                                        <button class="btn dd-record-icon-button dd-record-delete" type="submit" aria-label="Delete record"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 4v6m4-6v6" /></svg></button>
                                     </form>
                                 </div>
                             </td>
@@ -123,69 +240,94 @@
     </div>
 </section>
 
-<section class="card dd-owner-record-form">
-    <div class="card-header bg-white">
-        <h2 class="h5 mb-0">@(Model.IsEdit ? "Edit" : "Add") @Model.Entity</h2>
-    </div>
-    <div class="card-body">
-        <form method="post" asp-page-handler="Save">
-            <input type="hidden" asp-for="Entity" />
-            <input type="hidden" asp-for="RecordId" />
-            <input type="hidden" asp-for="IsEdit" />
-            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-            <div class="row g-3">
-                @for (var i = 0; i < editFields.Count; i++)
-                {
-                    var field = editFields[i];
-                    var htmlType = field.Type == "integer" ? "number" : field.Type;
-                    var step = field.Type == "integer" ? "1" : field.Type == "number" ? "any" : null;
-                    <div class="col-md-6">
-                        <label class="form-label" for="Input_@i">@field.Label</label>
-                        @if (field.Type == "select" && field.Options is not null && Model.Options.TryGetValue(field.Options, out var selectOptions))
-                        {
-                            <select id="Input_@i" name="Input[@inputIndex]" class="form-select">
-                                <option value="">Choose…</option>
-                                @foreach (var option in selectOptions)
-                                {
-                                    <option value="@option.Value" selected="@(Model.Input.ElementAtOrDefault(inputIndex) == option.Value)">
-                                        @option.Label
-                                    </option>
-                                }
-                            </select>
-                        }
-                        else if (field.Type == "textarea")
-                        {
-                            <textarea id="Input_@i" name="Input[@inputIndex]" class="form-control" rows="3">@Model.Input.ElementAtOrDefault(inputIndex)</textarea>
-                        }
-                        else
-                        {
-                            <input id="Input_@i"
-                                   name="Input[@inputIndex]"
-                                   type="@htmlType"
-                                   value="@Model.Input.ElementAtOrDefault(inputIndex)"
-                                   class="form-control"
-                                   step="@step" />
-                        }
-                        <span class="text-danger small" data-valmsg-for="Input[@inputIndex]"></span>
-                    </div>
-                    inputIndex++;
-                }
-                @if (Model.Entity is "Customers" or "Administrators" or "Sales agents")
-                {
-                    <div class="col-md-6">
-                        <label asp-for="Password" class="form-label">
-                            @(Model.IsEdit ? "New password (optional)" : "Password")
-                        </label>
-                        <input asp-for="Password" class="form-control" autocomplete="new-password" />
-                        <span asp-validation-for="Password" class="text-danger small"></span>
-                    </div>
-                }
-            </div>
-            <button class="btn btn-primary mt-3" type="submit">@(Model.IsEdit ? "Save changes" : "Create record")</button>
-            @if (Model.IsEdit)
+<div class="dd-record-modal @(Model.IsEdit || !ModelState.IsValid ? "is-open" : "")" data-record-modal data-record-entity="@Model.Entity" data-open-on-load="@(!ModelState.IsValid || Model.IsEdit ? "true" : "false")" aria-hidden="@(!(Model.IsEdit || !ModelState.IsValid) ? "true" : "false")">
+    <section class="dd-record-modal-panel @modalWidthClass" role="dialog" aria-modal="true" aria-labelledby="recordModalTitle" tabindex="-1">
+        <header class="dd-record-modal-header">
+            <h2 id="recordModalTitle" class="h5 mb-0" data-record-modal-title>@(Model.IsEdit ? "Edit" : "Add") @Model.Entity</h2>
+            <button class="dd-modal-close" type="button" data-modal-close aria-label="Close dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg></button>
+        </header>
+        <div class="dd-record-modal-body">
+            @if (!ModelState.IsValid)
             {
-                <a class="btn btn-outline-secondary mt-3" asp-page="/Owner/Records" asp-route-entity="@Model.Entity">Cancel</a>
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
             }
-        </form>
-    </div>
-</section>
+            <form method="post" asp-page-handler="Save" data-record-form>
+                <input type="hidden" asp-for="Entity" />
+                <input type="hidden" asp-for="RecordId" />
+                <input type="hidden" asp-for="IsEdit" />
+                <div class="row g-2">
+                    @for (var i = 0; i < editFields.Count; i++)
+                    {
+                        var field = editFields[i];
+                        var htmlType = field.Type == "integer" ? "number" : field.Type;
+                        var step = field.Type == "integer" ? "1" : field.Type == "number" ? "any" : null;
+                        <div class="@(Model.Entity == "Brands" ? "col-12" : "col-md-6")">
+                            <label class="form-label mb-1" for="Input_@i">@field.Label</label>
+                            @if (field.Type == "select" && field.Options is not null && Model.Options.TryGetValue(field.Options, out var selectOptions))
+                            {
+                                <select id="Input_@i" name="Input[@inputIndex]" class="form-select" data-record-input>
+                                    <option value="">Choose…</option>
+                                    @foreach (var option in selectOptions)
+                                    {
+                                        <option value="@option.Value" selected="@(Model.Input.ElementAtOrDefault(inputIndex) == option.Value)">@option.Label</option>
+                                    }
+                                </select>
+                            }
+                            else if (field.Type == "textarea")
+                            {
+                                <textarea id="Input_@i" name="Input[@inputIndex]" class="form-control" rows="3" data-record-input>@Model.Input.ElementAtOrDefault(inputIndex)</textarea>
+                            }
+                            else
+                            {
+                                <input id="Input_@i" name="Input[@inputIndex]" type="@htmlType" value="@Model.Input.ElementAtOrDefault(inputIndex)" class="form-control" step="@step" data-record-input />
+                            }
+                            <span class="text-danger small" data-valmsg-for="Input[@inputIndex]"></span>
+                        </div>
+                        inputIndex++;
+                    }
+                    @if (Model.Entity is "Customers" or "Administrators" or "Sales agents")
+                    {
+                        <div class="col-md-6">
+                            <label asp-for="Password" class="form-label mb-1">@(Model.IsEdit ? "New password (optional)" : "Password")</label>
+                            <div class="input-group">
+                                @if (Model.IsEdit)
+                                {
+                                    <input asp-for="Password" class="form-control" autocomplete="new-password" />
+                                }
+                                else
+                                {
+                                    <input asp-for="Password" class="form-control" autocomplete="new-password" required />
+                                }
+                                <button class="btn btn-outline-secondary dd-password-toggle" type="button" data-password-toggle aria-controls="Password" aria-label="Show password" aria-pressed="false"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                            </div>
+                            <span asp-validation-for="Password" class="text-danger small"></span>
+                        </div>
+                    }
+                </div>
+                <div class="d-flex justify-content-end gap-2 mt-3">
+                    <button class="btn btn-outline-secondary" type="button" data-modal-close>Cancel</button>
+                    <button class="btn btn-primary" type="submit" data-record-submit>@(Model.IsEdit ? "Save changes" : "Create record")</button>
+                </div>
+            </form>
+        </div>
+    </section>
+</div>
+
+<div class="dd-record-modal" data-inquiry-modal aria-hidden="true">
+    <section class="dd-record-modal-panel dd-modal-medium" role="dialog" aria-modal="true" aria-labelledby="inquiryModalTitle" tabindex="-1">
+        <header class="dd-record-modal-header">
+            <h2 id="inquiryModalTitle" class="h5 mb-0">Inquiry details</h2>
+            <button class="dd-modal-close" type="button" data-modal-close aria-label="Close dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg></button>
+        </header>
+        <div class="dd-record-modal-body">
+            <dl class="dd-inquiry-meta">
+                <div><dt>Sender</dt><dd data-inquiry-value="sender"></dd></div>
+                <div><dt>Car</dt><dd data-inquiry-value="car"></dd></div>
+                <div><dt>Date</dt><dd data-inquiry-value="date"></dd></div>
+                <div><dt>Status</dt><dd><span class="badge text-bg-light border" data-inquiry-value="status"></span></dd></div>
+            </dl>
+            <section class="dd-inquiry-message"><h3 class="h6">Message</h3><p class="mb-0" data-inquiry-value="message"></p></section>
+            <section class="dd-inquiry-message mt-3"><h3 class="h6">Reply</h3><p class="mb-0" data-inquiry-value="reply"></p></section>
+        </div>
+    </section>
+</div>

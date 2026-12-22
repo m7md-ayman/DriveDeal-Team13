@@ -5,7 +5,7 @@
     ViewData["OwnerName"] = Model.OwnerName;
 }
 
-<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4 pb-3 border-bottom dd-owner-page-heading">
+<div class="dd-page-heading d-flex flex-wrap justify-content-between align-items-end gap-3 pb-3 border-bottom">
     <div>
         <h1 class="h2">Account details</h1>
         <p class="text-secondary mb-0">Update the contact information shown for your owner account.</p>
@@ -24,10 +24,10 @@
 }
 
 <div class="row g-4">
-    <section class="col-lg-4">
+    <section class="col-lg-5">
         <div class="card h-100">
             <div class="card-body">
-                <span class="badge text-bg-secondary mb-3">SHOWROOM OWNER</span>
+                <span class="badge text-bg-secondary mb-3 d-inline-flex align-items-center gap-1"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2" /></svg>SHOWROOM OWNER</span>
                 <h2 class="h4">@Model.OwnerName</h2>
                 <p class="text-secondary">Owner account · ID @Model.UserId.ToString("D4")</p>
                 <hr />
@@ -37,13 +37,13 @@
         </div>
     </section>
 
-    <section class="col-lg-8">
+    <section class="col-lg-7">
         <div class="card">
             <div class="card-header bg-white">
                 <h2 class="h5 mb-0">Contact details</h2>
             </div>
             <div class="card-body">
-                <p class="text-secondary">Changes are saved to the showroom database.</p>
+                <p class="text-secondary">Your contact details help the team reach you about the account.</p>
                 <form method="post" asp-page-handler="Save">
                     <div asp-validation-summary="ModelOnly" class="text-danger"></div>
                     <div class="row g-3">
@@ -71,7 +71,7 @@
                     <hr />
                     <div class="small text-secondary">
                         <strong>Password &amp; security</strong>
-                        <p class="mb-0">Passwords are stored as SHA-256 hashes.</p>
+                        <p class="mb-0">Contact the showroom administrator for password changes or account recovery.</p>
                     </div>
                     <button class="btn btn-primary mt-3" type="submit">Save details</button>
                 </form>

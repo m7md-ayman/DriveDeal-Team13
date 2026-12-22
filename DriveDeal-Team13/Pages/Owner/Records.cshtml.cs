@@ -1,6 +1,9 @@
 using System.ComponentModel.DataAnnotations;
+using System.Data;
+using System.Globalization;
 using DriveDeal_Team13.Models;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 
 namespace DriveDeal_Team13.Pages.Owner;
 
@@ -8,11 +11,13 @@ public sealed class RecordsModel : OwnerPageModel
 {
     private readonly DatabaseStore store;
     private readonly ILogger<RecordsModel> logger;
+    private readonly string connectionString;
 
-    public RecordsModel(DatabaseStore databaseStore, ILogger<RecordsModel> pageLogger)
+    public RecordsModel(DatabaseStore databaseStore, ILogger<RecordsModel> pageLogger, IConfiguration configuration)
     {
         store = databaseStore;
         logger = pageLogger;
+        connectionString = configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not configured.");
     }
 
     [BindProperty(SupportsGet = true)]
@@ -29,12 +34,13 @@ public sealed class RecordsModel : OwnerPageModel
 
     [BindProperty]
     [DataType(DataType.Password)]
-    public string Password { get; set; } = "";
+    public string? Password { get; set; }
 
     public IReadOnlyList<string> Entities { get; } = DatabaseStore.GetRecordTypes();
     public IReadOnlyList<RecordField> Fields { get; private set; } = new List<RecordField>();
     public IReadOnlyList<RecordListItem> Rows { get; private set; } = new List<RecordListItem>();
     public Dictionary<string, IReadOnlyList<RecordOption>> Options { get; private set; } = new Dictionary<string, IReadOnlyList<RecordOption>>();
+    public Dictionary<string, IReadOnlyList<RecordOption>> DisplayOptions { get; private set; } = new Dictionary<string, IReadOnlyList<RecordOption>>();
     public string? Message { get; private set; }
     public string? Error { get; private set; }
 
@@ -47,7 +53,6 @@ public sealed class RecordsModel : OwnerPageModel
 
         try
         {
-            Load();
             if (edit.HasValue)
             {
                 IReadOnlyList<string> values = store.GetRecord(Entity, edit.Value);
@@ -63,6 +68,8 @@ public sealed class RecordsModel : OwnerPageModel
                     IsEdit = true;
                 }
             }
+
+            Load();
         }
         catch (Exception exception)
         {
@@ -107,9 +114,9 @@ public sealed class RecordsModel : OwnerPageModel
             }
         }
 
-        if (Entity == "Customers" && !IsEdit && string.IsNullOrWhiteSpace(Password))
+        if ((Entity == "Customers" || Entity == "Administrators" || Entity == "Sales agents") && !IsEdit && string.IsNullOrWhiteSpace(Password))
         {
-            ModelState.AddModelError(nameof(Password), "Password is required for a new customer.");
+            ModelState.AddModelError(nameof(Password), "Password is required when creating a new account.");
         }
 
         if (!ModelState.IsValid)
@@ -120,7 +127,7 @@ public sealed class RecordsModel : OwnerPageModel
 
         try
         {
-            store.SaveRecord(Entity, RecordId, Input, Password, UserId, IsEdit);
+            store.SaveRecord(Entity, RecordId, Input, Password ?? "", UserId, IsEdit);
             if (IsEdit)
             {
                 TempData["Notice"] = "Record updated.";
@@ -210,6 +217,8 @@ public sealed class RecordsModel : OwnerPageModel
     private void Load()
     {
         Fields = DatabaseStore.GetRecordFields(Entity);
+        Options = new Dictionary<string, IReadOnlyList<RecordOption>>();
+        DisplayOptions = new Dictionary<string, IReadOnlyList<RecordOption>>();
         List<string> optionSources = new List<string>();
         foreach (RecordField field in Fields)
         {
@@ -222,9 +231,60 @@ public sealed class RecordsModel : OwnerPageModel
         foreach (string source in optionSources)
         {
             Options[source] = store.GetRecordOptions(source);
+            DisplayOptions[source] = store.GetRecordOptions(source, source == "Agents");
         }
 
-        Rows = store.GetRecordRows(Entity);
+        if (IsEdit && Options.ContainsKey("Agents") && DisplayOptions.ContainsKey("Agents"))
+        {
+            List<RecordOption> agentOptions = new List<RecordOption>(Options["Agents"]);
+            int inputIndex = 0;
+            foreach (RecordField field in Fields)
+            {
+                if (field.Type == "status")
+                {
+                    continue;
+                }
+
+                if (field.Options == "Agents" && inputIndex < Input.Count)
+                {
+                    string currentAgentId = Input[inputIndex];
+                    bool alreadyIncluded = false;
+                    foreach (RecordOption option in agentOptions)
+                    {
+                        if (option.Value == currentAgentId)
+                        {
+                            alreadyIncluded = true;
+                            break;
+                        }
+                    }
+
+                    if (!alreadyIncluded)
+                    {
+                        foreach (RecordOption option in DisplayOptions["Agents"])
+                        {
+                            if (option.Value == currentAgentId)
+                            {
+                                agentOptions.Add(option);
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                inputIndex++;
+            }
+
+            Options["Agents"] = agentOptions;
+        }
+
+        if (Entity == "Brands")
+        {
+            Rows = GetBrandRows();
+        }
+        else
+        {
+            Rows = store.GetRecordRows(Entity);
+        }
 
         int editableFieldCount = 0;
         foreach (RecordField field in Fields)
@@ -243,5 +303,28 @@ public sealed class RecordsModel : OwnerPageModel
                 Input.Add("");
             }
         }
+    }
+
+    private IReadOnlyList<RecordListItem> GetBrandRows()
+    {
+        const string sql = "SELECT b.Brand_ID,b.Brand_Name,COUNT(DISTINCT m.Model_ID),COUNT(DISTINCT c.Car_ID),CONCAT(u.First_Name,' ',u.Last_Name) FROM dbo.Brand b LEFT JOIN dbo.Car_Model m ON m.Brand_ID=b.Brand_ID LEFT JOIN dbo.Car c ON c.Model_ID=m.Model_ID LEFT JOIN dbo.Users u ON u.User_ID=b.Added_By_User_ID GROUP BY b.Brand_ID,b.Brand_Name,u.First_Name,u.Last_Name ORDER BY b.Brand_Name;";
+        List<RecordListItem> brandRows = new List<RecordListItem>();
+
+        using var connection = new SqlConnection(connectionString);
+        connection.Open();
+        using var command = new SqlCommand(sql, connection);
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            string brandId = reader.GetInt32(0).ToString(CultureInfo.InvariantCulture);
+            string brandName = reader.IsDBNull(1) ? "" : reader.GetString(1);
+            string modelCount = reader.GetInt32(2).ToString(CultureInfo.InvariantCulture);
+            string carCount = reader.GetInt32(3).ToString(CultureInfo.InvariantCulture);
+            string addedBy = reader.IsDBNull(4) ? "" : reader.GetString(4);
+            List<string> values = new List<string> { brandName, modelCount, carCount, addedBy };
+            brandRows.Add(new RecordListItem(brandId, "", values));
+        }
+
+        return brandRows;
     }
 }
