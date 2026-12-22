@@ -1,0 +1,12 @@
+@model IReadOnlyList<DriveDeal_Team13.Pages.Owner.OwnerPaymentSale>
+@using System.Text.Json
+<script type="application/json" data-owner-payment-data>@Html.Raw(JsonSerializer.Serialize(Model))</script>
+<div class="dd-payments-backdrop" data-payments-backdrop hidden></div>
+<aside class="dd-payments-drawer" data-payments-drawer aria-hidden="true" aria-labelledby="ownerPaymentsTitle" tabindex="-1">
+    <header class="dd-payments-header"><div><p class="small text-secondary mb-1">Sale details</p><h2 id="ownerPaymentsTitle" class="h5 mb-0" data-payments-title>Payments</h2></div><button type="button" class="dd-modal-close" data-payments-close aria-label="Close payments drawer">×</button></header>
+    <div class="dd-payments-body">
+        <div class="dd-payment-car-card"><img data-payments-image alt="" /><div><strong data-payments-car></strong><span class="d-block text-secondary small" data-payments-customer></span></div></div>
+        <section class="dd-payment-progress"><div class="d-flex justify-content-between gap-2"><strong data-payments-paid></strong><strong data-payments-remaining></strong></div><div class="progress mt-2" role="progressbar" aria-label="Sale amount paid"><div class="progress-bar" data-payments-progress></div></div><div class="d-flex justify-content-between mt-2 small text-secondary"><span data-payments-percent></span><span data-payments-agent></span></div></section>
+        <section><h3 class="h6 mb-2">Payment history</h3><div class="dd-payment-history" data-payments-history></div></section>
+    </div>
+</aside>

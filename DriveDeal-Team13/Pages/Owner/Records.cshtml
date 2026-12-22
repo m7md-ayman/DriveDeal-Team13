@@ -7,6 +7,7 @@
     var inputIndex = 0;
     var tableColumnCount = Model.Entity == "Brands" || Model.Entity == "Inquiries" ? 6 : Model.Fields.Count + 2 - Model.Fields.Count(field => field.Name == "Last_Name") - (Model.Entity == "Cars" ? 1 : 0);
     var modalWidthClass = Model.Entity == "Brands" ? "dd-modal-compact" : (Model.Entity == "Cars" || Model.Entity == "Sales" ? "dd-modal-wide" : "dd-modal-medium");
+    var hasFilters = !string.IsNullOrWhiteSpace(Model.Search) || !string.IsNullOrWhiteSpace(Model.Status) || !string.IsNullOrWhiteSpace(Model.BrandId) || !string.IsNullOrWhiteSpace(Model.AgentId) || !string.IsNullOrWhiteSpace(Model.PaymentType) || !string.IsNullOrWhiteSpace(Model.Period);
 
     string DisplayOrUnderscore(string? value)
     {
@@ -51,7 +52,78 @@
         <h2 class="h5 mb-0">@Model.Entity</h2>
         <button class="btn btn-primary btn-sm text-nowrap d-inline-flex align-items-center gap-1" type="button" data-add-record><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M4 12h16" /></svg>Add @Model.Entity</button>
     </div>
-    <div class="table-responsive">
+    <form method="get" class="dd-filter-panel card-body border-bottom">
+            <input type="hidden" name="entity" value="@Model.Entity" />
+            <div class="row g-2 align-items-end">
+                <div class="col-lg-4"><label for="recordSearch" class="form-label mb-1">Search @Model.Entity.ToLowerInvariant()</label><input id="recordSearch" class="form-control" name="search" value="@Model.Search" /></div>
+                @if (Model.Entity == "Cars")
+                {
+                    <div class="col-sm-6 col-lg-3"><label class="form-label mb-1" for="recordBrand">Brand</label><select id="recordBrand" class="form-select" name="BrandId"><option value="">All brands</option>@if (Model.Options.TryGetValue("Brands", out var brands)) { foreach (var brand in brands) { <option value="@brand.Value" selected="@(brand.Value == Model.BrandId)">@brand.Label</option> } }</select></div>
+                }
+                @if (Model.Entity == "Sales")
+                {
+                    <div class="col-sm-6 col-lg-2"><label class="form-label mb-1" for="recordPeriod">Period</label><select id="recordPeriod" class="form-select" name="Period"><option value="">All time</option><option selected="@(Model.Period == "Last 30 days")" value="Last 30 days">Last 30 days</option><option selected="@(Model.Period == "Last 90 days")" value="Last 90 days">Last 90 days</option><option selected="@(Model.Period == "This year")" value="This year">This year</option></select></div>
+                    <div class="col-sm-6 col-lg-2"><label class="form-label mb-1" for="recordAgent">Agent</label><select id="recordAgent" class="form-select" name="AgentId"><option value="">All agents</option>@if (Model.DisplayOptions.TryGetValue("Agents", out var agents)) { foreach (var agent in agents) { <option value="@agent.Value" selected="@(agent.Value == Model.AgentId)">@agent.Label</option> } }</select></div>
+                    <div class="col-sm-6 col-lg-2"><label class="form-label mb-1" for="recordPayment">Payment type</label><select id="recordPayment" class="form-select" name="PaymentType"><option value="">All types</option>@if (Model.Options.TryGetValue("PaymentType", out var paymentTypes)) { foreach (var type in paymentTypes) { <option value="@type.Value" selected="@(type.Value == Model.PaymentType)">@type.Label</option> } }</select></div>
+                }
+                @if (Model.StatusOptions.Count > 0)
+                {
+                    <div class="col-sm-6 col-lg-2"><label class="form-label mb-1" for="recordStatus">Status</label><select id="recordStatus" class="form-select" name="status"><option value="">All statuses</option>@foreach (var status in Model.StatusOptions) { <option value="@status.Value" selected="@(status.Value == Model.Status)">@status.Label</option> }</select></div>
+                }
+                <div class="col-auto d-flex gap-2"><button class="btn btn-outline-primary" type="submit">Filter</button>@if (hasFilters) { <a class="btn btn-outline-secondary" asp-page="/Owner/Records" asp-route-entity="@Model.Entity">Clear</a> }@if (Model.Entity == "Sales") { <a class="btn btn-outline-secondary" asp-page="/Owner/SalesRevenue" asp-page-handler="Export" asp-route-period="@(Model.Period == "This year" ? "Year to date" : Model.Period)" asp-route-agent="@Model.AgentId" asp-route-paymentType="@Model.PaymentType">Download CSV</a> }</div>
+            </div>
+        </form>
+    @if (Model.Entity == "Cars")
+    {
+        <div class="table-responsive"><table class="table align-middle mb-0 dd-record-table"><thead><tr><th>Vehicle</th><th>Asking price</th><th>Status</th><th>Inspection</th><th>Actions</th></tr></thead><tbody>
+            @if (Model.CarCards.Count == 0) { <tr><td colspan="5" class="text-center text-secondary py-4">@(hasFilters ? "No matching records found." : "No cars are recorded yet.")</td></tr> }
+            @foreach (var car in Model.CarCards)
+            {
+                var carStatusClass = car.Status == "Available" ? "is-paid" : car.Status == "Reserved" ? "is-upcoming" : "is-info";
+                <tr><td><div class="d-flex align-items-center gap-2"><img class="dd-record-car-thumb" src="@car.ImagePath" alt="" loading="lazy" /><div><strong>@car.Label</strong><small class="d-block text-secondary">@car.Color · @car.Mileage.ToString("N0") mi</small><small class="d-block text-secondary">Plate · @DisplayOrUnderscore(car.Plate)</small></div></div></td><td>$@car.AskingPrice.ToString("N0")</td><td><span class="dd-status-dot-pill @carStatusClass">@car.Status</span></td><td>@car.InspectionCount checks</td><td class="dd-record-actions"><div class="dd-action-row"><a class="btn dd-record-icon-button" asp-page="/Owner/Records" asp-route-entity="Cars" asp-route-edit="@car.CarId" aria-label="Edit" title="Edit"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" /></svg></a><form method="post" asp-page-handler="Delete" onsubmit="return confirm('Delete this record?');"><input type="hidden" name="Entity" value="Cars" /><input type="hidden" name="RecordId" value="@car.CarId" /><button class="btn dd-record-icon-button dd-record-delete" type="submit" aria-label="Delete" title="Delete"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 4v6m4-6v6" /></svg></button></form></div></td></tr>
+            }
+        </tbody></table></div>
+    }
+    @if (Model.Entity == "Sales")
+    {
+        <div class="table-responsive"><table class="table align-middle mb-0 dd-record-table dd-owner-compact-table"><thead><tr><th>Vehicle / customer</th><th>Date</th><th>Payment type</th><th>Final price</th><th>Paid / balance</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+            @if (Model.Rows.Count == 0) { <tr><td colspan="7" class="text-center text-secondary py-4">@(hasFilters ? "No matching records found." : "No sales are recorded yet.")</td></tr> }
+            @foreach (var row in Model.Rows)
+            {
+                var carIdText = row.Values[7]; var car = Model.CarCards.FirstOrDefault(item => item.CarId.ToString() == carIdText); var paymentSale = Model.PaymentDrawerSales.FirstOrDefault(item => item.SaleId.ToString() == row.Key); var customer = Model.DisplayOptions.TryGetValue("Customers", out var customers) ? customers.FirstOrDefault(item => item.Value == row.Values[6]) : null; var saleStatus = row.Values[4]; var saleStatusClass = saleStatus == "Completed" ? "is-paid" : saleStatus == "Reserved" ? "is-upcoming" : "is-info"; DateTime saleDate; var dateText = DateTime.TryParse(row.Values[0], out saleDate) ? saleDate.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture) : "_";
+                <tr><td><strong>@(car == null ? "_" : car.Label)</strong><small class="d-block text-secondary">@(customer == null ? "_" : customer.Label)</small></td><td>@dateText</td><td>@DisplayOrUnderscore(row.Values[2])</td><td>$@DisplayOrUnderscore(row.Values[1])</td><td><strong>$@((paymentSale == null ? 0 : paymentSale.Paid).ToString("N0")) paid</strong><small class="d-block text-secondary">$@((paymentSale == null ? 0 : paymentSale.Remaining).ToString("N0")) balance</small></td><td><span class="dd-status-dot-pill @saleStatusClass">@DisplayOrUnderscore(saleStatus)</span></td><td class="dd-record-actions"><div class="dd-action-row"><button class="btn btn-sm btn-outline-primary" type="button" data-payments-open data-sale-id="@row.Key">Payments</button><a class="btn dd-record-icon-button" asp-page="/Owner/Records" asp-route-entity="Sales" asp-route-edit="@row.Key" aria-label="Edit" title="Edit"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" /></svg></a><form method="post" asp-page-handler="Delete" onsubmit="return confirm('Delete this record?');"><input type="hidden" name="Entity" value="Sales" /><input type="hidden" name="RecordId" value="@row.Key" /><button class="btn dd-record-icon-button dd-record-delete" type="submit" aria-label="Delete" title="Delete"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 4v6m4-6v6" /></svg></button></form></div></td></tr>
+            }
+        </tbody></table></div>
+    }
+    @if (Model.Entity == "Test drives")
+    {
+        <div class="table-responsive"><table class="table align-middle mb-0 dd-record-table dd-owner-compact-table"><thead><tr><th>Vehicle</th><th>Customer</th><th>Visit</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+            @if (Model.Rows.Count == 0) { <tr><td colspan="5" class="text-center text-secondary py-4">@(hasFilters ? "No matching records found." : "No test drives are recorded yet.")</td></tr> }
+            @foreach (var row in Model.Rows)
+            {
+                var car = Model.CarCards.FirstOrDefault(item => item.CarId.ToString() == row.Values[5]); var customer = Model.DisplayOptions.TryGetValue("Customers", out var customers) ? customers.FirstOrDefault(item => item.Value == row.Values[4]) : null; DateTime visitDate; var dateText = DateTime.TryParse(row.Values[0], out visitDate) ? visitDate.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture) : "_"; TimeSpan visitTime; var timeText = TimeSpan.TryParse(row.Values[1], out visitTime) ? DateTime.Today.Add(visitTime).ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture) : "_"; var driveStatusClass = row.Values[2] == "Completed" ? "is-paid" : row.Values[2] == "Cancelled" ? "is-overdue" : "is-upcoming";
+                <tr><td><div class="d-flex align-items-center gap-2"><img class="dd-record-car-thumb" src="@(car == null ? "/images/cars/car-0.webp" : car.ImagePath)" alt="" loading="lazy" /><strong>@(car == null ? "_" : car.Label)</strong></div></td><td><strong>@(customer == null ? "_" : customer.Label)</strong></td><td><strong>@dateText</strong><small class="d-block text-secondary">@timeText</small></td><td><span class="dd-status-dot-pill @driveStatusClass">@DisplayOrUnderscore(row.Values[2])</span></td><td class="dd-record-actions"><div class="dd-action-row"><a class="btn dd-record-icon-button" asp-page="/Owner/Records" asp-route-entity="Test drives" asp-route-edit="@row.Key" aria-label="Edit" title="Edit"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" /></svg></a><form method="post" asp-page-handler="Delete" onsubmit="return confirm('Delete this record?');"><input type="hidden" name="Entity" value="Test drives" /><input type="hidden" name="RecordId" value="@row.Key" /><button class="btn dd-record-icon-button dd-record-delete" type="submit" aria-label="Delete" title="Delete"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 4v6m4-6v6" /></svg></button></form></div></td></tr>
+            }
+        </tbody></table></div>
+    }
+    @if (Model.Entity == "Inquiries")
+    {
+        var firstInquiry = Model.Rows.FirstOrDefault();
+        <div class="dd-inquiry-split p-3">
+            <div class="card"><div class="card-header bg-white"><h3 class="h6 mb-0">Inbox</h3></div><div class="dd-inquiry-list">
+                @if (Model.Rows.Count == 0) { <p class="text-secondary small p-3 mb-0">@(hasFilters ? "No matching records found." : "No inquiries are recorded yet.")</p> }
+                @for (var inquiryIndex = 0; inquiryIndex < Model.Rows.Count; inquiryIndex++)
+                {
+                    var row = Model.Rows[inquiryIndex]; var senderType = !string.IsNullOrWhiteSpace(row.Values[4]) ? "Guest" : "Customer"; var senderId = senderType == "Guest" ? row.Values[4] : row.Values[7]; var nameSource = senderType == "Guest" ? "Guests" : "Customers"; var sender = Model.DisplayOptions.TryGetValue(nameSource, out var senderOptions) ? senderOptions.FirstOrDefault(item => item.Value == senderId) : null; var senderName = sender == null ? "_" : DisplayOrUnderscore(sender.Label); var emailKey = senderType + ":" + senderId; var senderEmail = Model.InquiryEmails.ContainsKey(emailKey) ? Model.InquiryEmails[emailKey] : "_"; var car = Model.CarCards.FirstOrDefault(item => item.CarId.ToString() == row.Values[8]); var carLabel = car == null ? "General showroom inquiry" : car.Label; var inquiryStatusClass = row.Values[3] == "Replied" ? "is-paid" : row.Values[3] == "Overdue" ? "is-overdue" : "is-upcoming";
+                    <div class="dd-inquiry-list-row"><button type="button" class="dd-inquiry-item @(inquiryIndex == 0 ? "is-selected" : "")" data-inquiry-select data-inquiry-id="@row.Key" data-inquiry-name="@senderName" data-inquiry-type="@senderType" data-inquiry-email="@senderEmail" data-inquiry-car="@carLabel" data-inquiry-car-image="@(car == null ? "" : car.ImagePath)" data-inquiry-car-color="@(car == null ? "" : car.Color)" data-inquiry-car-mileage="@(car == null ? "" : car.Mileage.ToString())" data-inquiry-date="@DisplayOrUnderscore(row.Values[2])" data-inquiry-status="@DisplayOrUnderscore(row.Values[3])" data-inquiry-message="@DisplayOrUnderscore(row.Values[0])" data-inquiry-reply="@DisplayOrUnderscore(row.Values[1])" data-inquiry-edit-url="@Url.Page("/Owner/Records", new { entity = "Inquiries", edit = row.Key })"><strong>@senderName</strong><small class="d-block text-secondary">@carLabel</small><span class="d-flex justify-content-between mt-2 small"><span>@senderType · @DisplayOrUnderscore(row.Values[2])</span><span class="dd-status-dot-pill @inquiryStatusClass">@DisplayOrUnderscore(row.Values[3])</span></span></button><div class="dd-action-row justify-content-end px-2 pb-2"><a class="btn dd-record-icon-button" asp-page="/Owner/Records" asp-route-entity="Inquiries" asp-route-edit="@row.Key" aria-label="Edit" title="Edit"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" /></svg></a><form method="post" asp-page-handler="Delete" onsubmit="return confirm('Delete this record?');"><input type="hidden" name="Entity" value="Inquiries" /><input type="hidden" name="RecordId" value="@row.Key" /><button class="btn dd-record-icon-button dd-record-delete" type="submit" aria-label="Delete" title="Delete"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 4v6m4-6v6" /></svg></button></form></div></div>
+                }
+            </div></div>
+            <section class="card dd-inquiry-detail"><div class="card-header bg-white d-flex justify-content-between align-items-center gap-2"><div><h3 class="h5 mb-1" data-inquiry-detail="car">@(firstInquiry == null ? "Select an inquiry" : "Inquiry")</h3><div class="small text-secondary"><span data-inquiry-detail="sender">_</span> · <span data-inquiry-detail="type">_</span> · <span data-inquiry-detail="email">_</span><span class="dd-status-dot-pill is-info" data-inquiry-detail="status">_</span></div></div><div class="dd-action-row"><button class="btn btn-sm btn-outline-secondary dd-inquiry-show" type="button" data-inquiry-show data-inquiry-sender="_" data-inquiry-car="_" data-inquiry-date="_" data-inquiry-status="_" data-inquiry-message="_" data-inquiry-reply="_"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>Show</button><a class="btn dd-record-icon-button" data-inquiry-edit asp-page="/Owner/Records" asp-route-entity="Inquiries" asp-route-edit="@(firstInquiry?.Key)" aria-label="Edit" title="Edit"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" /></svg></a><form method="post" asp-page-handler="Delete" data-inquiry-delete><input type="hidden" name="Entity" value="Inquiries" /><input type="hidden" name="RecordId" value="@(firstInquiry?.Key)" /><button class="btn dd-record-icon-button dd-record-delete" type="submit" aria-label="Delete" title="Delete"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 4v6m4-6v6" /></svg></button></form></div></div>
+                <div class="card-body"><div class="dd-inquiry-car-card mb-3" data-inquiry-car-card hidden><img class="dd-record-car-thumb" data-inquiry-detail-image alt="" loading="lazy" /><div><strong data-inquiry-detail-car-label></strong><small class="d-block text-secondary" data-inquiry-detail-car-meta></small></div></div><h4 class="h6">Customer message</h4><div class="dd-inquiry-message-box mb-3" data-inquiry-detail="message">_</div><div class="dd-inquiry-reply-box"><strong data-inquiry-detail-reply-title>Agent · Reply</strong><p class="mb-0 mt-2" data-inquiry-detail="reply">No reply yet.</p></div></div>
+            </section>
+        </div>
+    }
+    <div class="table-responsive @((Model.Entity == "Cars" || Model.Entity == "Sales" || Model.Entity == "Test drives" || Model.Entity == "Inquiries") ? "d-none" : "")">
         <table class="table table-striped align-middle mb-0 dd-record-table" data-entity="@Model.Entity">
             <thead>
                 @if (Model.Entity == "Brands")
@@ -112,7 +184,7 @@
                 {
                     <tr>
                         <td colspan="@tableColumnCount" class="text-center text-secondary py-4">
-                            No @Model.Entity.ToLowerInvariant() records are recorded yet.
+                            @(hasFilters ? "No matching records found." : "No " + Model.Entity.ToLowerInvariant() + " records are recorded yet.")
                         </td>
                     </tr>
                 }
@@ -223,12 +295,12 @@
                                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>Show
                                         </button>
                                     }
-                                    <a class="btn dd-record-icon-button" asp-page="/Owner/Records" asp-route-entity="@Model.Entity" asp-route-edit="@row.Key" aria-label="Edit record">
+                                    <a class="btn dd-record-icon-button" asp-page="/Owner/Records" asp-route-entity="@Model.Entity" asp-route-edit="@row.Key" aria-label="Edit" title="Edit">
                                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" /></svg>
                                     </a>
                                     <form method="post" asp-page-handler="Delete" onsubmit="return confirm('Delete this record?');">
                                         <input type="hidden" name="Entity" value="@Model.Entity" /><input type="hidden" name="RecordId" value="@row.Key" />
-                                        <button class="btn dd-record-icon-button dd-record-delete" type="submit" aria-label="Delete record"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 4v6m4-6v6" /></svg></button>
+                                        <button class="btn dd-record-icon-button dd-record-delete" type="submit" aria-label="Delete" title="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 4v6m4-6v6" /></svg></button>
                                     </form>
                                 </div>
                             </td>
@@ -240,7 +312,7 @@
     </div>
 </section>
 
-<div class="dd-record-modal @(Model.IsEdit || !ModelState.IsValid ? "is-open" : "")" data-record-modal data-record-entity="@Model.Entity" data-open-on-load="@(!ModelState.IsValid || Model.IsEdit ? "true" : "false")" aria-hidden="@(!(Model.IsEdit || !ModelState.IsValid) ? "true" : "false")">
+<div class="dd-record-modal @(Model.OpenModal ? "is-open" : "")" data-record-modal data-record-entity="@Model.Entity" data-open-on-load="@(Model.OpenModal ? "true" : "false")" aria-hidden="@(!Model.OpenModal ? "true" : "false")">
     <section class="dd-record-modal-panel @modalWidthClass" role="dialog" aria-modal="true" aria-labelledby="recordModalTitle" tabindex="-1">
         <header class="dd-record-modal-header">
             <h2 id="recordModalTitle" class="h5 mb-0" data-record-modal-title>@(Model.IsEdit ? "Edit" : "Add") @Model.Entity</h2>
@@ -331,3 +403,4 @@
         </div>
     </section>
 </div>
+@await Html.PartialAsync("_PaymentsDrawer", Model.PaymentDrawerSales)

@@ -93,7 +93,10 @@
                 }
             </select>
         </div>
-        <div class="col-md-3">
+                <div class="col-md-3">
+            <label asp-for="Status" class="form-label">Status</label>
+            <select asp-for="Status" class="form-select"><option value="">All statuses</option>@foreach (var saleStatus in Model.SaleStatuses) { <option value="@saleStatus.Value">@saleStatus.Label</option> }</select>
+        </div><div class="col-md-3">
             <button class="btn btn-primary d-inline-flex align-items-center gap-2" type="submit"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 21l-4-4M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" /></svg>Apply filters</button>
         </div>
     </div>
@@ -171,13 +174,14 @@
                     <th>Payment</th>
                     <th>Balance</th>
                     <th>Status</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
                 @if (Model.Sales.Count == 0)
                 {
                     <tr>
-                        <td colspan="8" class="text-center text-secondary py-4">No transactions match those filters.</td>
+                        <td colspan="9" class="text-center text-secondary py-4">No transactions match those filters.</td>
                     </tr>
                 }
                 else
@@ -192,9 +196,8 @@
                             <td>$@sale.Price.ToString("N0")</td>
                             <td>@sale.PaymentType</td>
                             <td>$@sale.Balance.ToString("N0")</td>
-                            <td>
-                                <span class="badge @(sale.Status == "Completed" ? "text-bg-success" : "text-bg-secondary")">@sale.Status</span>
-                            </td>
+                            <td><span class="dd-status-dot-pill @(sale.Status == "Completed" ? "is-paid" : sale.Status == "Reserved" ? "is-upcoming" : "is-info")">@sale.Status</span></td>
+                            <td><button class="btn btn-sm btn-outline-primary" type="button" data-payments-open data-sale-id="@sale.Id">Payments</button></td>
                         </tr>
                     }
                 }
@@ -203,6 +206,7 @@
     </div>
 </section>
 
+@await Html.PartialAsync("_PaymentsDrawer", Model.PaymentDrawerSales)
 <script id="sales-data" type="application/json">@Html.Raw(Model.ChartData)</script>
 
 @section Scripts {

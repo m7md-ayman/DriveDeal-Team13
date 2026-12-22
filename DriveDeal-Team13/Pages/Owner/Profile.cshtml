@@ -5,75 +5,48 @@
     ViewData["OwnerName"] = Model.OwnerName;
 }
 
-<div class="dd-page-heading d-flex flex-wrap justify-content-between align-items-end gap-3 pb-3 border-bottom">
-    <div>
-        <h1 class="h2">Account details</h1>
-        <p class="text-secondary mb-0">Update the contact information shown for your owner account.</p>
-    </div>
-    <span class="badge text-bg-primary">Owner access</span>
+<div class="dd-page-heading pb-3 border-bottom">
+    <h1 class="h2">Account details</h1>
+    <p class="text-secondary mb-0">Update your contact information and account password.</p>
 </div>
-
 @if (TempData["Notice"] is string notice)
 {
     <div class="alert alert-success" role="status">@notice</div>
 }
-
 @if (Model.DatabaseError is not null)
 {
     <div class="alert alert-danger" role="alert">@Model.DatabaseError</div>
 }
 
 <div class="row g-4">
-    <section class="col-lg-5">
+    <section class="col-lg-6">
         <div class="card h-100">
+            <div class="card-header bg-white"><h2 class="h5 mb-0">Contact information</h2></div>
             <div class="card-body">
-                <span class="badge text-bg-secondary mb-3 d-inline-flex align-items-center gap-1"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2" /></svg>SHOWROOM OWNER</span>
-                <h2 class="h4">@Model.OwnerName</h2>
-                <p class="text-secondary">Owner account · ID @Model.UserId.ToString("D4")</p>
-                <hr />
-                <h3 class="h6">Access support</h3>
-                <p class="small text-secondary mb-0">For access changes or account recovery, contact your showroom administrator.</p>
+                <form method="post" asp-page-handler="UpdateProfile">
+                    <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
+                    <div class="row g-3">
+                        <div class="col-md-6"><label asp-for="FirstName" class="form-label">First name</label><input asp-for="FirstName" class="form-control" autocomplete="given-name" /><span asp-validation-for="FirstName" class="text-danger small"></span></div>
+                        <div class="col-md-6"><label asp-for="LastName" class="form-label">Last name</label><input asp-for="LastName" class="form-control" autocomplete="family-name" /><span asp-validation-for="LastName" class="text-danger small"></span></div>
+                        <div class="col-md-6"><label asp-for="Email" class="form-label">Email</label><input asp-for="Email" class="form-control" autocomplete="email" /><span asp-validation-for="Email" class="text-danger small"></span></div>
+                        <div class="col-md-6"><label asp-for="Phone" class="form-label">Phone</label><input asp-for="Phone" class="form-control" autocomplete="tel" /><span asp-validation-for="Phone" class="text-danger small"></span></div>
+                    </div>
+                    <button class="btn btn-primary mt-4" type="submit">Save changes</button>
+                </form>
             </div>
         </div>
     </section>
-
-    <section class="col-lg-7">
-        <div class="card">
-            <div class="card-header bg-white">
-                <h2 class="h5 mb-0">Contact details</h2>
-            </div>
+    <section class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-white"><h2 class="h5 mb-0">Change password</h2></div>
             <div class="card-body">
-                <p class="text-secondary">Your contact details help the team reach you about the account.</p>
-                <form method="post" asp-page-handler="Save">
-                    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <label asp-for="FirstName" class="form-label">First name</label>
-                            <input asp-for="FirstName" class="form-control" />
-                            <span asp-validation-for="FirstName" class="text-danger"></span>
-                        </div>
-                        <div class="col-md-6">
-                            <label asp-for="LastName" class="form-label">Last name</label>
-                            <input asp-for="LastName" class="form-control" />
-                            <span asp-validation-for="LastName" class="text-danger"></span>
-                        </div>
-                        <div class="col-12">
-                            <label asp-for="Email" class="form-label">Email address</label>
-                            <input asp-for="Email" class="form-control" />
-                            <span asp-validation-for="Email" class="text-danger"></span>
-                        </div>
-                        <div class="col-12">
-                            <label asp-for="Phone" class="form-label">Phone number</label>
-                            <input asp-for="Phone" class="form-control" />
-                            <span asp-validation-for="Phone" class="text-danger"></span>
-                        </div>
-                    </div>
-                    <hr />
-                    <div class="small text-secondary">
-                        <strong>Password &amp; security</strong>
-                        <p class="mb-0">Contact the showroom administrator for password changes or account recovery.</p>
-                    </div>
-                    <button class="btn btn-primary mt-3" type="submit">Save details</button>
+                <p class="text-secondary small">Choose a password you do not use elsewhere.</p>
+                <form method="post" asp-page-handler="ChangePassword">
+                    <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
+                    <div class="mb-3"><label asp-for="CurrentPassword" class="form-label">Current password</label><div class="input-group"><input asp-for="CurrentPassword" class="form-control" autocomplete="current-password" /><button class="btn btn-outline-secondary dd-password-toggle" type="button" data-password-toggle aria-controls="CurrentPassword" aria-label="Show password" aria-pressed="false"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="3"/></svg></button></div><span asp-validation-for="CurrentPassword" class="text-danger small"></span></div>
+                    <div class="mb-3"><label asp-for="NewPassword" class="form-label">New password</label><div class="input-group"><input asp-for="NewPassword" class="form-control" autocomplete="new-password" /><button class="btn btn-outline-secondary dd-password-toggle" type="button" data-password-toggle aria-controls="NewPassword" aria-label="Show password" aria-pressed="false"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="3"/></svg></button></div><span asp-validation-for="NewPassword" class="text-danger small"></span></div>
+                    <div class="mb-3"><label asp-for="ConfirmPassword" class="form-label">Confirm password</label><div class="input-group"><input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" /><button class="btn btn-outline-secondary dd-password-toggle" type="button" data-password-toggle aria-controls="ConfirmPassword" aria-label="Show password" aria-pressed="false"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="3"/></svg></button></div><span asp-validation-for="ConfirmPassword" class="text-danger small"></span></div>
+                    <button class="btn btn-primary mt-1" type="submit">Update password</button>
                 </form>
             </div>
         </div>

@@ -58,7 +58,7 @@
     });
     const total = chartValues.reduce((sum, value) => sum + value, 0);
     const totalNode = totalId ? document.getElementById(totalId) : null;
-    if (totalNode) totalNode.textContent = total.toLocaleString();
+    if (totalNode) totalNode.textContent = totalNode.dataset.totalCurrency === 'true' ? money(total) : total.toLocaleString();
     const legendNode = legendId ? document.getElementById(legendId) : null;
     if (legendNode) {
       legendNode.replaceChildren();
@@ -70,7 +70,7 @@
         dot.className = 'dd-doughnut-legend-dot';
         dot.style.backgroundColor = colors[index];
         name.textContent = label;
-        count.textContent = chartValues[index].toLocaleString();
+        count.textContent = legendNode.dataset.currency === 'true' ? money(chartValues[index]) : chartValues[index].toLocaleString();
         item.append(dot, name, count);
         legendNode.append(item);
       });
@@ -92,4 +92,8 @@
     bar('agentChart', data.agentNames, data.agentRevenue, 'Sales value');
     line('averagePriceChart', data.months, data.averagePrice, 'Average price', mid);
   }
-})();
+  const bottomNode = document.getElementById('dashboard-extra-data');
+  if (bottomNode) {
+    const bottom = JSON.parse(bottomNode.textContent || '{}');
+    doughnut('collectedOutstandingChart', ['Collected', 'Outstanding'], [bottom.collected, bottom.outstanding], [emerald, amber], 'collectedOutstandingTotal', 'collectedOutstandingLegend');
+  }})();

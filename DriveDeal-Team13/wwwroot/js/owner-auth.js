@@ -176,6 +176,7 @@
         if (event.key === "Escape") {
             closeModal(recordModal);
             closeModal(inquiryModal);
+            closePayments();
         }
     });
 
@@ -185,4 +186,131 @@
             window.setTimeout(function () { alert.hidden = true; }, 250);
         }, 5000);
     });
-}());
+
+    var paymentsDrawer = document.querySelector("[data-payments-drawer]");
+    var paymentsBackdrop = document.querySelector("[data-payments-backdrop]");
+    var paymentsDataNode = document.querySelector("[data-owner-payment-data]");
+    var paymentSales = [];
+    if (paymentsDataNode) {
+        try { paymentSales = JSON.parse(paymentsDataNode.textContent || "[]"); } catch (error) { paymentSales = []; }
+    }
+    function money(value) {
+        return "$" + Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    }
+    function closePayments() {
+        if (!paymentsDrawer || !paymentsBackdrop) return;
+        paymentsDrawer.classList.remove("is-open");
+        paymentsDrawer.setAttribute("aria-hidden", "true");
+        paymentsBackdrop.hidden = true;
+        document.body.classList.remove("dd-payments-open");
+    }
+    function showPayments(saleId, opener) {
+        if (!paymentsDrawer || !paymentsBackdrop) return;
+        var sale = paymentSales.find(function (item) { return Number(item.SaleId) === Number(saleId); });
+        if (!sale) return;
+        var title = paymentsDrawer.querySelector("[data-payments-title]");
+        var image = paymentsDrawer.querySelector("[data-payments-image]");
+        var car = paymentsDrawer.querySelector("[data-payments-car]");
+        var customer = paymentsDrawer.querySelector("[data-payments-customer]");
+        var paid = paymentsDrawer.querySelector("[data-payments-paid]");
+        var remaining = paymentsDrawer.querySelector("[data-payments-remaining]");
+        var progress = paymentsDrawer.querySelector("[data-payments-progress]");
+        var percent = paymentsDrawer.querySelector("[data-payments-percent]");
+        var agent = paymentsDrawer.querySelector("[data-payments-agent]");
+        var history = paymentsDrawer.querySelector("[data-payments-history]");
+        title.textContent = sale.CarLabel + " · Payments";
+        image.src = sale.ImagePath;
+        image.alt = sale.CarLabel;
+        car.textContent = sale.CarLabel;
+        customer.textContent = sale.Customer + " · " + sale.PaymentType;
+        paid.textContent = money(sale.Paid) + " paid";
+        remaining.textContent = money(sale.Remaining) + " remaining";
+        var ratio = sale.Price > 0 ? Math.min(100, Math.max(0, sale.Paid * 100 / sale.Price)) : 0;
+        progress.style.width = ratio + "%";
+        percent.textContent = Math.round(ratio) + "% paid";
+        agent.textContent = "Sales agent: " + sale.Agent;
+        history.replaceChildren();
+        if (!sale.Payments || sale.Payments.length === 0) {
+            var empty = document.createElement("p");
+            empty.className = "text-secondary small mb-0 p-3";
+            empty.textContent = "No payment records for this sale yet.";
+            history.appendChild(empty);
+        } else {
+            sale.Payments.forEach(function (payment) {
+                var row = document.createElement("div");
+                row.className = "dd-payment-history-row";
+                var detail = document.createElement("div");
+                var heading = document.createElement("strong");
+                heading.textContent = payment.Purpose + " · " + money(payment.Amount);
+                var date = document.createElement("span");
+                date.className = "d-block small text-secondary mt-1";
+                var dateValue = payment.Status === "Paid" ? payment.PaymentDate : payment.DueDate;
+                var datePrefix = payment.Status === "Paid" ? "Paid " : "Due ";
+                var dateText = "_";
+                if (dateValue) { var parts = String(dateValue).slice(0, 10).split("-"); if (parts.length === 3) dateText = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); }
+                date.textContent = dateValue ? datePrefix + dateText : "_";
+                detail.append(heading, date);
+                var state = document.createElement("span");
+                state.className = "dd-payment-state";
+                if (payment.Status === "Paid") state.classList.add("is-paid");
+                else if (payment.Status === "Overdue") state.classList.add("is-overdue");
+                else state.classList.add("is-upcoming");
+                state.textContent = "• " + payment.Status;
+                row.append(detail, state);
+                history.appendChild(row);
+            });
+        }
+        paymentsBackdrop.hidden = false;
+        paymentsDrawer.classList.add("is-open");
+        paymentsDrawer.setAttribute("aria-hidden", "false");
+        document.body.classList.add("dd-payments-open");
+        paymentsDrawer.focus();
+    }
+    document.querySelectorAll("[data-payments-open]").forEach(function (button) {
+        button.addEventListener("click", function () { showPayments(button.getAttribute("data-sale-id"), button); });
+    });
+    if (paymentsBackdrop) paymentsBackdrop.addEventListener("click", closePayments);
+    if (paymentsDrawer) paymentsDrawer.querySelectorAll("[data-payments-close]").forEach(function (button) { button.addEventListener("click", closePayments); });
+
+    var inquiryItems = document.querySelectorAll("[data-inquiry-select]");
+    function showInquiryDetails(item) {
+        inquiryItems.forEach(function (entry) { entry.classList.toggle("is-selected", entry === item); });
+        var values = { car: item.dataset.inquiryCar || "_", sender: item.dataset.inquiryName || "_", type: item.dataset.inquiryType || "_", email: item.dataset.inquiryEmail || "_", message: item.dataset.inquiryMessage || "_", reply: item.dataset.inquiryReply || "_", status: item.dataset.inquiryStatus || "_" };
+        document.querySelectorAll("[data-inquiry-detail]").forEach(function (node) {
+            var key = node.getAttribute("data-inquiry-detail");
+            if (key === "status") { node.className = "dd-status-dot-pill " + (values.status === "Replied" ? "is-paid" : values.status === "Overdue" ? "is-overdue" : "is-upcoming"); }
+            if (values[key] !== undefined) node.textContent = key === "reply" && values[key] === "_" ? "No reply yet." : values[key];
+        });
+        var carCard = document.querySelector("[data-inquiry-car-card]");
+        var image = document.querySelector("[data-inquiry-detail-image]");
+        var carName = document.querySelector("[data-inquiry-detail-car-label]");
+        var carMeta = document.querySelector("[data-inquiry-detail-car-meta]");
+        var imagePath = item.dataset.inquiryCarImage || "";
+        if (carCard) carCard.hidden = !imagePath;
+        if (imagePath && image && carName && carMeta) {
+            image.src = imagePath;
+            image.alt = item.dataset.inquiryCar || "Vehicle";
+            carName.textContent = item.dataset.inquiryCar || "_";
+            var color = item.dataset.inquiryCarColor || "_";
+            var mileage = item.dataset.inquiryCarMileage || "_";
+            carMeta.textContent = color + " · " + mileage + " mi";
+        }
+        var editLink = document.querySelector("[data-inquiry-edit]");
+        if (editLink) editLink.href = item.dataset.inquiryEditUrl || "#";
+        var deleteForm = document.querySelector("[data-inquiry-delete]");
+        if (deleteForm) {
+            var recordId = deleteForm.querySelector("input[name='RecordId']");
+            if (recordId) recordId.value = item.dataset.inquiryId || "";
+        }
+        var showButton = document.querySelector("[data-inquiry-show]");
+        if (showButton) {
+            showButton.setAttribute("data-inquiry-sender", (item.dataset.inquiryName || "_") + " (" + (item.dataset.inquiryType || "_") + ")");
+            showButton.setAttribute("data-inquiry-car", item.dataset.inquiryCar || "_");
+            showButton.setAttribute("data-inquiry-date", item.dataset.inquiryDate || "_");
+            showButton.setAttribute("data-inquiry-status", item.dataset.inquiryStatus || "_");
+            showButton.setAttribute("data-inquiry-message", item.dataset.inquiryMessage || "_");
+            showButton.setAttribute("data-inquiry-reply", item.dataset.inquiryReply || "_");
+        }
+    }
+    inquiryItems.forEach(function (item) { item.addEventListener("click", function () { showInquiryDetails(item); }); });
+    if (inquiryItems.length > 0) showInquiryDetails(inquiryItems[0]);}());
