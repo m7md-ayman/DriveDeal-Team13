@@ -1,15 +1,24 @@
 @page "/Admin/CarModels"
 @model DriveDeal_Team13.Pages.Admin.CarModelsModel
-@{ ViewData["Title"] = "Car Models"; }
+@{
+    ViewData["Title"] = "Car models";
+    Dictionary<string, string?> FilterRoutes() => new()
+    {
+        ["Search"] = Model.Search,
+        ["BrandFilter"] = Model.BrandFilter.ToString(),
+        ["BodyFilter"] = Model.BodyFilter,
+        ["FuelFilter"] = Model.FuelFilter
+    };
+}
 
-<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+<div class="dd-page-heading d-flex flex-wrap justify-content-between align-items-end gap-3">
     <div>
-        <h1 class="h2">Manage Car Models</h1>
+        <h1 class="h2">Manage car models</h1>
         <p class="text-secondary mb-0">Configure vehicle models, body styles, and fuel types linked to each brand.</p>
     </div>
-    <div class="d-flex gap-2">
+    <div class="d-flex flex-wrap gap-2">
         <a class="btn btn-outline-secondary" asp-page="/Admin/Brands">Brands</a>
-        <a class="btn btn-outline-primary" asp-page="/Admin/Cars">Manage Cars</a>
+        <a class="btn btn-outline-primary" asp-page="/Admin/Cars">Manage cars</a>
     </div>
 </div>
 
@@ -17,57 +26,59 @@
 @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
 @if (Model.DatabaseError is not null) { <div class="alert alert-danger" role="alert">@Model.DatabaseError</div> }
 
-<form method="get" class="card card-body mb-4">
-    <div class="row g-2 align-items-end">
-        <div class="col-md-3">
-            <label asp-for="Search" class="form-label">Search</label>
-            <input asp-for="Search" class="form-control" placeholder="Model or brand..." />
-        </div>
-        <div class="col-md-3">
-            <label asp-for="BrandFilter" class="form-label">Brand</label>
-            <select asp-for="BrandFilter" class="form-select">
-                <option value="">All brands</option>
-                @foreach (var b in Model.Brands)
-                {
-                    <option value="@b.Id">@b.Label</option>
-                }
-            </select>
-        </div>
-        <div class="col-md-2">
-            <label asp-for="BodyFilter" class="form-label">Body type</label>
-            <select asp-for="BodyFilter" class="form-select">
-                <option value="All">All</option>
-                @foreach (var body in Model.BodyTypes)
-                {
-                    <option value="@body">@body</option>
-                }
-            </select>
-        </div>
-        <div class="col-md-2">
-            <label asp-for="FuelFilter" class="form-label">Fuel type</label>
-            <select asp-for="FuelFilter" class="form-select">
-                <option value="All">All</option>
-                @foreach (var fuel in Model.FuelTypes)
-                {
-                    <option value="@fuel">@fuel</option>
-                }
-            </select>
-        </div>
-        <div class="col-md-2 d-flex gap-2">
-            <button class="btn btn-outline-primary w-100" type="submit">Filter</button>
-            <a class="btn btn-outline-secondary" asp-page="/Admin/CarModels">Reset</a>
-        </div>
-    </div>
-</form>
-
-<section class="card mb-4">
-    <div class="card-header bg-white d-flex justify-content-between">
+<section class="card dd-owner-record-list">
+    <div class="card-header bg-white d-flex flex-wrap align-items-center gap-2">
         <h2 class="h5 mb-0">Car models</h2>
         <span class="text-secondary small">@Model.Models.Count of @Model.TotalModels models</span>
+        <a class="btn btn-primary btn-sm text-white ms-auto d-inline-flex align-items-center gap-1" asp-page="/Admin/CarModels" asp-all-route-data="FilterRoutes()" asp-route-add="1" data-keep-scroll>
+            <partial name="_Icon" model='"add"' />Add car model
+        </a>
     </div>
+    <form method="get" class="dd-filter-panel card-body border-bottom">
+        <div class="row g-2 align-items-end">
+            <div class="col-sm-6 col-xl-3">
+                <label asp-for="Search" class="form-label">Search</label>
+                <input asp-for="Search" class="form-control" placeholder="Model or brand..." />
+            </div>
+            <div class="col-sm-6 col-xl-2">
+                <label asp-for="BrandFilter" class="form-label">Brand</label>
+                <select asp-for="BrandFilter" class="form-select">
+                    <option value="">All brands</option>
+                    @foreach (var b in Model.Brands)
+                    {
+                        <option value="@b.Id">@b.Label</option>
+                    }
+                </select>
+            </div>
+            <div class="col-sm-6 col-xl-2">
+                <label asp-for="BodyFilter" class="form-label">Body type</label>
+                <select asp-for="BodyFilter" class="form-select">
+                    <option value="All">All</option>
+                    @foreach (var body in Model.BodyTypes)
+                    {
+                        <option value="@body">@body</option>
+                    }
+                </select>
+            </div>
+            <div class="col-sm-6 col-xl-2">
+                <label asp-for="FuelFilter" class="form-label">Fuel type</label>
+                <select asp-for="FuelFilter" class="form-select">
+                    <option value="All">All</option>
+                    @foreach (var fuel in Model.FuelTypes)
+                    {
+                        <option value="@fuel">@fuel</option>
+                    }
+                </select>
+            </div>
+            <div class="col-auto d-flex gap-2">
+                <button class="btn btn-outline-primary" type="submit">Filter</button>
+                <a class="btn btn-outline-secondary" asp-page="/Admin/CarModels">Reset</a>
+            </div>
+        </div>
+    </form>
     <div class="table-responsive">
-        <table class="table table-striped align-middle mb-0">
-            <thead><tr><th>ID</th><th>Brand</th><th>Model</th><th>Body type</th><th>Fuel type</th><th>Vehicles</th><th>Added by</th><th>Actions</th></tr></thead>
+        <table class="table align-middle mb-0 dd-record-table">
+            <thead><tr><th>ID</th><th>Brand</th><th>Model</th><th>Body type</th><th>Fuel type</th><th>Vehicles</th><th>Added by</th><th class="dd-record-actions-heading">Actions</th></tr></thead>
             <tbody>
                 @if (Model.Models.Count == 0)
                 {
@@ -85,12 +96,12 @@
                             <td>@item.FuelType</td>
                             <td>@item.CarCount</td>
                             <td>@item.AddedBy</td>
-                            <td>
-                                <div class="d-flex gap-2">
-                                    <a class="btn btn-sm btn-outline-primary" asp-page="/Admin/CarModels" asp-route-edit="@item.Id">Edit</a>
-                                    <form method="post" asp-page-handler="Delete" onsubmit="return confirm('Delete model @item.BrandName @item.Name?');">
+                            <td class="dd-record-actions">
+                                <div class="dd-action-row">
+                                    <a class="btn dd-record-icon-button" asp-page="/Admin/CarModels" asp-all-route-data="FilterRoutes()" asp-route-edit="@item.Id" data-keep-scroll title="Edit" aria-label="Edit model @item.BrandName @item.Name"><partial name="_Icon" model='"edit"' /></a>
+                                    <form method="post" asp-page-handler="Delete" data-confirm="Delete model @item.BrandName @item.Name?">
                                         <input type="hidden" name="id" value="@item.Id" />
-                                        <button class="btn btn-sm btn-outline-danger" type="submit" disabled="@(item.CarCount > 0)" title="@(item.CarCount > 0 ? "Delete or reassign vehicles using this model first" : "Delete model")">Delete</button>
+                                        <button class="btn dd-record-icon-button dd-record-delete" aria-label="Delete model @item.BrandName @item.Name" type="submit" disabled="@(item.CarCount > 0)" title="@(item.CarCount > 0 ? "Delete or reassign vehicles using this model first" : "Delete model")"><partial name="_Icon" model='"delete"' /></button>
                                     </form>
                                 </div>
                             </td>
@@ -102,56 +113,61 @@
     </div>
 </section>
 
-<section class="card">
-    <div class="card-header bg-white">
-        <h2 class="h5 mb-0">@(Model.IsEdit ? $"Edit Car Model #{Model.EditId}" : "Add Car Model")</h2>
-    </div>
-    <div class="card-body">
-        <form method="post" asp-page-handler="Save">
-            <input type="hidden" asp-for="IsEdit" />
-            <input type="hidden" asp-for="EditId" />
-            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
-            <div class="row g-3">
-                <div class="col-md-3">
-                    <label asp-for="BrandId" class="form-label">Brand</label>
-                    <select asp-for="BrandId" class="form-select" required>
-                        <option value="0">Choose a brand…</option>
-                        @foreach (var b in Model.Brands)
-                        {
-                            <option value="@b.Id">@b.Label</option>
-                        }
-                    </select>
+@if (Model.IsEdit || Request.Query["add"] == "1" || HttpMethods.IsPost(Request.Method))
+{
+    <dialog open class="dd-record-modal-panel dd-modal-medium dd-owner-record-form" aria-labelledby="editorTitle">
+        <div class="dd-record-modal-header">
+            <h2 class="h5 mb-0" id="editorTitle">@(Model.IsEdit ? $"Edit car model #{Model.EditId}" : "Add car model")</h2>
+            <a class="dd-modal-close text-decoration-none" asp-page="/Admin/CarModels" asp-all-route-data="FilterRoutes()" aria-label="Close editor" data-keep-scroll>×</a>
+        </div>
+        <div class="dd-record-modal-body">
+            @if (Model.DatabaseError is not null)
+            {
+                <div class="alert alert-danger" role="alert">@Model.DatabaseError</div>
+            }
+            <form method="post" asp-page-handler="Save" asp-all-route-data="FilterRoutes()">
+                <input type="hidden" asp-for="IsEdit" />
+                <input type="hidden" asp-for="EditId" />
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <label asp-for="BrandId" class="form-label">Brand</label>
+                        <select asp-for="BrandId" class="form-select" required>
+                            <option value="0">Choose a brand…</option>
+                            @foreach (var b in Model.Brands)
+                            {
+                                <option value="@b.Id">@b.Label</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-sm-6">
+                        <label asp-for="ModelName" class="form-label">Model name</label>
+                        <input asp-for="ModelName" class="form-control" maxlength="50" placeholder="e.g. Camry, Tiguan..." required />
+                    </div>
+                    <div class="col-sm-6">
+                        <label asp-for="BodyType" class="form-label">Body type</label>
+                        <select asp-for="BodyType" class="form-select" required>
+                            @foreach (var body in Model.BodyTypes)
+                            {
+                                <option value="@body">@body</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-sm-6">
+                        <label asp-for="FuelType" class="form-label">Fuel type</label>
+                        <select asp-for="FuelType" class="form-select" required>
+                            @foreach (var fuel in Model.FuelTypes)
+                            {
+                                <option value="@fuel">@fuel</option>
+                            }
+                        </select>
+                    </div>
                 </div>
-                <div class="col-md-3">
-                    <label asp-for="ModelName" class="form-label">Model name</label>
-                    <input asp-for="ModelName" class="form-control" maxlength="50" placeholder="e.g. Camry, Tiguan..." required />
+                <div class="mt-4 d-flex flex-wrap gap-2">
+                    <button class="btn btn-primary" type="submit">@(Model.IsEdit ? "Save changes" : "Add car model")</button>
+                    <a class="btn btn-outline-secondary" asp-page="/Admin/CarModels" asp-all-route-data="FilterRoutes()" data-keep-scroll>Cancel</a>
                 </div>
-                <div class="col-md-3">
-                    <label asp-for="BodyType" class="form-label">Body type</label>
-                    <select asp-for="BodyType" class="form-select" required>
-                        @foreach (var body in Model.BodyTypes)
-                        {
-                            <option value="@body">@body</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <label asp-for="FuelType" class="form-label">Fuel type</label>
-                    <select asp-for="FuelType" class="form-select" required>
-                        @foreach (var fuel in Model.FuelTypes)
-                        {
-                            <option value="@fuel">@fuel</option>
-                        }
-                    </select>
-                </div>
-            </div>
-            <div class="mt-3 d-flex gap-2">
-                <button class="btn btn-primary" type="submit">@(Model.IsEdit ? "Save changes" : "Add car model")</button>
-                @if (Model.IsEdit)
-                {
-                    <a class="btn btn-outline-secondary" asp-page="/Admin/CarModels">Cancel</a>
-                }
-            </div>
-        </form>
-    </div>
-</section>
+            </form>
+        </div>
+    </dialog>
+}

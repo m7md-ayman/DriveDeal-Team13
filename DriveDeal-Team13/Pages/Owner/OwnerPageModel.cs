@@ -98,21 +98,6 @@ public abstract class OwnerPageModel : PageModel
 
     public string? DatabaseError { get; protected set; }
 
-    protected string GetCarImagePath(int carId, string? brand, string? model)
-    {
-        int imageNumber = -1;
-        string brandName = (brand ?? "").Trim();
-        string modelName = (model ?? "").Trim();
-        if (brandName.Equals("Toyota", StringComparison.OrdinalIgnoreCase) && modelName.Equals("Corolla", StringComparison.OrdinalIgnoreCase)) imageNumber = 0;
-        else if (brandName.Equals("Jeep", StringComparison.OrdinalIgnoreCase) && modelName.Equals("Compass", StringComparison.OrdinalIgnoreCase)) imageNumber = 1;
-        else if (brandName.Equals("Hyundai", StringComparison.OrdinalIgnoreCase) && modelName.Equals("Elantra", StringComparison.OrdinalIgnoreCase)) imageNumber = 2;
-        else if (brandName.Equals("Peugeot", StringComparison.OrdinalIgnoreCase) && modelName.Equals("301", StringComparison.OrdinalIgnoreCase)) imageNumber = 3;
-        else if (brandName.Equals("Ford", StringComparison.OrdinalIgnoreCase) && modelName.Equals("Escape", StringComparison.OrdinalIgnoreCase)) imageNumber = 4;
-        else if (brandName.Equals("Toyota", StringComparison.OrdinalIgnoreCase) && modelName.Equals("Yaris", StringComparison.OrdinalIgnoreCase)) imageNumber = 5;
-        else imageNumber = Math.Abs(carId % 6);
-        return "/images/cars/car-" + imageNumber + ".webp";
-    }
-
     protected List<OwnerPaymentSale> LoadPaymentDrawerData(List<int> saleIds)
     {
         List<OwnerPaymentSale> sales = new List<OwnerPaymentSale>();
@@ -166,7 +151,7 @@ public abstract class OwnerPageModel : PageModel
                     sale.Model = carReader.IsDBNull(3) || string.IsNullOrWhiteSpace(carReader.GetString(3)) ? "_" : carReader.GetString(3);
                     sale.Color = carReader.IsDBNull(4) || string.IsNullOrWhiteSpace(carReader.GetString(4)) ? "_" : carReader.GetString(4);
                     sale.Mileage = carReader.IsDBNull(5) ? 0 : carReader.GetInt32(5);
-                    sale.ImagePath = GetCarImagePath(carId, sale.Brand, sale.Model);
+                    sale.ImagePath = Shared.CarImages.GetPath(carId, sale.Brand, sale.Model);
                 }
             }
         }
@@ -263,7 +248,7 @@ public abstract class OwnerPageModel : PageModel
                 car.Transmission = reader.IsDBNull(8) || string.IsNullOrWhiteSpace(reader.GetString(8)) ? "_" : reader.GetString(8);
                 car.Mileage = reader.IsDBNull(9) ? 0 : reader.GetInt32(9);
                 car.AskingPrice = reader.IsDBNull(10) ? 0 : reader.GetDecimal(10);
-                car.ImagePath = GetCarImagePath(car.CarId, car.Brand, car.Model);
+                car.ImagePath = Shared.CarImages.GetPath(car.CarId, car.Brand, car.Model);
                 cars.Add(car);
             }
         }

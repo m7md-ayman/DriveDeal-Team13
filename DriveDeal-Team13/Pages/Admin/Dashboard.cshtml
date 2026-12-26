@@ -1,15 +1,15 @@
 @page "/Admin/Dashboard"
 @model DriveDeal_Team13.Pages.Admin.DashboardModel
-@{ ViewData["Title"] = "Admin Dashboard"; }
+@{ ViewData["Title"] = "Overview"; }
 
-<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+<div class="dd-page-heading d-flex flex-wrap justify-content-between align-items-end gap-3">
     <div>
-        <h1 class="h2">Admin Dashboard</h1>
+        <h1 class="h2">Overview</h1>
         <p class="text-secondary mb-0">Showroom inventory, accounts, and assignment workload at a glance.</p>
     </div>
-    <div class="d-flex gap-2">
-        <a class="btn btn-primary" asp-page="/Admin/Cars">Manage Cars</a>
-        <a class="btn btn-outline-primary" asp-page="/Admin/InquiryAssignments">Assign Inquiries</a>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-primary" asp-page="/Admin/Cars">Manage cars</a>
+        <a class="btn btn-primary text-white" asp-page="/Admin/InquiryAssignments">Assign inquiries</a>
     </div>
 </div>
 
@@ -24,60 +24,84 @@ else if (Model.Data is not null)
 
     <div class="row g-3 mb-4">
         <div class="col-sm-6 col-xl">
-            <div class="card h-100"><div class="card-body">
-                <div class="text-secondary small">Total Customers</div>
-                <div class="fs-3 fw-semibold">@d.TotalCustomers</div>
-                <small class="text-secondary">@d.ActiveCustomers active</small>
-            </div></div>
+            <div class="card h-100 dd-kpi-card">
+                <div class="card-body">
+                    <span class="dd-kpi-icon"><partial name="_Icon" model='"users"' /></span>
+                    <div class="text-secondary small mt-2">Total customers</div>
+                    <div class="dd-kpi-value">@d.TotalCustomers</div>
+                    <small class="text-secondary">@d.ActiveCustomers active</small>
+                </div>
+            </div>
         </div>
         <div class="col-sm-6 col-xl">
-            <div class="card h-100"><div class="card-body">
-                <div class="text-secondary small">Sales Agents</div>
-                <div class="fs-3 fw-semibold">@d.TotalAgents</div>
-                <small class="text-secondary">@d.ActiveAgents active</small>
-            </div></div>
+            <div class="card h-100 dd-kpi-card">
+                <div class="card-body">
+                    <span class="dd-kpi-icon"><partial name="_Icon" model='"profile"' /></span>
+                    <div class="text-secondary small mt-2">Sales agents</div>
+                    <div class="dd-kpi-value">@d.TotalAgents</div>
+                    <small class="text-secondary">@d.ActiveAgents active</small>
+                </div>
+            </div>
         </div>
         <div class="col-sm-6 col-xl">
-            <div class="card h-100"><div class="card-body">
-                <div class="text-secondary small">Available Cars</div>
-                <div class="fs-3 fw-semibold">@d.AvailableCars</div>
-                <small class="text-secondary">@d.ReservedCars reserved · @d.SoldCars sold</small>
-            </div></div>
+            <div class="card h-100 dd-kpi-card">
+                <div class="card-body">
+                    <span class="dd-kpi-icon"><partial name="_Icon" model='"car"' /></span>
+                    <div class="text-secondary small mt-2">Available cars</div>
+                    <div class="dd-kpi-value">@d.AvailableCars</div>
+                    <small class="text-secondary">@d.ReservedCars reserved · @d.SoldCars sold</small>
+                </div>
+            </div>
         </div>
         <div class="col-sm-6 col-xl">
-            <div class="card h-100"><div class="card-body">
-                <div class="text-secondary small">Unassigned Inquiries</div>
-                <div class="fs-3 fw-semibold">@d.UnassignedInquiries</div>
-                <small class="text-secondary">@d.AssignedInquiries assigned · @d.RepliedInquiries replied</small>
-            </div></div>
+            <div class="card h-100 dd-kpi-card">
+                <div class="card-body">
+                    <span class="dd-kpi-icon"><partial name="_Icon" model='"message"' /></span>
+                    <div class="text-secondary small mt-2">Unassigned inquiries</div>
+                    <div class="dd-kpi-value">@d.UnassignedInquiries</div>
+                    <small class="text-secondary">@d.AssignedInquiries assigned · @d.RepliedInquiries replied</small>
+                </div>
+            </div>
         </div>
         <div class="col-sm-6 col-xl">
-            <div class="card h-100"><div class="card-body">
-                <div class="text-secondary small">Catalog</div>
-                <div class="fs-3 fw-semibold">@d.TotalBrands / @d.TotalModels</div>
-                <small class="text-secondary">Brands / Car models</small>
-            </div></div>
+            <div class="card h-100 dd-kpi-card">
+                <div class="card-body">
+                    <span class="dd-kpi-icon"><partial name="_Icon" model='"catalog"' /></span>
+                    <div class="text-secondary small mt-2">Catalog</div>
+                    <div class="dd-kpi-value">@d.TotalBrands / @d.TotalModels</div>
+                    <small class="text-secondary">Brands / Car models</small>
+                </div>
+            </div>
         </div>
     </div>
 
     <div class="row g-4 mb-4">
         <section class="col-lg-6">
             <div class="card h-100">
-                <div class="card-header bg-white d-flex justify-content-between">
+                <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <h2 class="h5 mb-0">Inventory by status</h2>
                     <span class="text-secondary small">@totalCars vehicles</span>
                 </div>
                 <div class="card-body">
-                    <div class="chart-frame chart-short"><canvas id="inventoryStatusChart" role="img" aria-label="Vehicles by status"></canvas></div>
-                    <div class="small text-secondary mt-2">Available: @d.AvailableCars · Reserved: @d.ReservedCars · Sold: @d.SoldCars</div>
+                    <div class="chart-frame dd-doughnut-layout">
+                        <div class="dd-doughnut-visual">
+                            <canvas id="inventoryStatusChart" role="img" aria-label="Vehicles by status"></canvas>
+                            <div class="dd-doughnut-total" aria-hidden="true">@totalCars</div>
+                        </div>
+                        <ul class="dd-doughnut-legend" aria-label="Vehicles by status">
+                            <li><span class="dd-doughnut-legend-dot dd-legend-available"></span><span>Available</span><strong>@d.AvailableCars</strong></li>
+                            <li><span class="dd-doughnut-legend-dot dd-legend-reserved"></span><span>Reserved</span><strong>@d.ReservedCars</strong></li>
+                            <li><span class="dd-doughnut-legend-dot dd-legend-sold"></span><span>Sold</span><strong>@d.SoldCars</strong></li>
+                        </ul>
+                    </div>
                 </div>
             </div>
         </section>
         <section class="col-lg-6">
             <div class="card h-100">
-                <div class="card-header bg-white d-flex justify-content-between">
-                    <h2 class="h5 mb-0">Inquiries pipeline</h2>
-                    <a asp-page="/Admin/InquiryAssignments">Manage</a>
+                <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <h2 class="h5 mb-0">Inquiry status</h2>
+                    <a class="dd-card-link" asp-page="/Admin/InquiryAssignments">Manage<partial name="_Icon" model='"arrow"' /></a>
                 </div>
                 <div class="card-body">
                     <div class="chart-frame chart-short"><canvas id="inquiryStatusChart" role="img" aria-label="Inquiries by assignment status"></canvas></div>
@@ -86,9 +110,9 @@ else if (Model.Data is not null)
         </section>
         <section class="col-lg-6">
             <div class="card h-100">
-                <div class="card-header bg-white d-flex justify-content-between">
+                <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <h2 class="h5 mb-0">Top brands in inventory</h2>
-                    <a asp-page="/Admin/Brands">All brands</a>
+                    <a class="dd-card-link" asp-page="/Admin/Brands">All brands<partial name="_Icon" model='"arrow"' /></a>
                 </div>
                 <div class="card-body">
                     <div class="chart-frame chart-short"><canvas id="brandsChart" role="img" aria-label="Cars by brand"></canvas></div>
@@ -97,9 +121,9 @@ else if (Model.Data is not null)
         </section>
         <section class="col-lg-6">
             <div class="card h-100">
-                <div class="card-header bg-white d-flex justify-content-between">
+                <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <h2 class="h5 mb-0">Monthly showroom sales</h2>
-                    <a asp-page="/Admin/SalesOverview">Sales overview</a>
+                    <a class="dd-card-link" asp-page="/Admin/SalesOverview">Sales overview<partial name="_Icon" model='"arrow"' /></a>
                 </div>
                 <div class="card-body">
                     <div class="chart-frame chart-short"><canvas id="monthlySalesChart" role="img" aria-label="Monthly showroom sales revenue"></canvas></div>
@@ -133,12 +157,12 @@ else if (Model.Data is not null)
         </section>
         <section class="col-lg-7">
             <div class="card h-100">
-                <div class="card-header bg-white d-flex justify-content-between">
+                <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <h2 class="h5 mb-0">Unassigned inquiries</h2>
-                    <a asp-page="/Admin/InquiryAssignments" asp-route-status="Unassigned">View all</a>
+                    <a class="dd-card-link" asp-page="/Admin/InquiryAssignments" asp-route-status="Unassigned">View all<partial name="_Icon" model='"arrow"' /></a>
                 </div>
                 <div class="table-responsive">
-                    <table class="table table-striped align-middle mb-0">
+                    <table class="table align-middle mb-0 dd-record-table">
                         <thead><tr><th>Date</th><th>Sender</th><th>Vehicle</th><th>Message</th></tr></thead>
                         <tbody>
                             @if (d.RecentUnassignedInquiries.Count == 0)
@@ -151,9 +175,9 @@ else if (Model.Data is not null)
                                 {
                                     <tr>
                                         <td class="text-nowrap">@inq.DateSent.ToString("dd MMM")</td>
-                                        <td>@inq.SenderName <span class="badge text-bg-light border">@inq.SenderType</span></td>
+                                        <td><strong>@inq.SenderName</strong><small class="dd-record-sender-type">@inq.SenderType</small></td>
                                         <td>@inq.CarLabel</td>
-                                        <td>@inq.Message</td>
+                                        <td class="text-break">@inq.Message</td>
                                     </tr>
                                 }
                             }
@@ -165,12 +189,12 @@ else if (Model.Data is not null)
     </div>
 
     <section class="card">
-        <div class="card-header bg-white d-flex justify-content-between">
+        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
             <h2 class="h5 mb-0">Recent showroom sales</h2>
-            <a asp-page="/Admin/SalesOverview">Full overview</a>
+            <a class="dd-card-link" asp-page="/Admin/SalesOverview">Full overview<partial name="_Icon" model='"arrow"' /></a>
         </div>
         <div class="table-responsive">
-            <table class="table table-striped align-middle mb-0">
+            <table class="table align-middle mb-0 dd-record-table">
                 <thead><tr><th>Date</th><th>Vehicle</th><th>Customer</th><th>Sales agent</th><th>Final price</th><th>Payment</th><th>Status</th></tr></thead>
                 <tbody>
                     @if (d.RecentSales.Count == 0)
@@ -183,12 +207,12 @@ else if (Model.Data is not null)
                         {
                             <tr>
                                 <td>@sale.DateLabel</td>
-                                <td>@sale.Vehicle</td>
+                                <td><strong>@sale.Vehicle</strong></td>
                                 <td>@sale.CustomerName</td>
                                 <td>@sale.AgentName</td>
                                 <td>$@sale.FinalPrice.ToString("N0")</td>
                                 <td>@sale.PaymentType</td>
-                                <td><span class="badge @(sale.Status == "Completed" ? "text-bg-success" : sale.Status == "Reserved" ? "text-bg-warning" : "text-bg-primary")">@sale.Status</span></td>
+                                <td><span class="dd-status-dot-pill @(sale.Status == "Completed" ? "is-paid" : sale.Status == "Reserved" ? "is-upcoming" : "is-info")">@sale.Status</span></td>
                             </tr>
                         }
                     }
@@ -198,43 +222,9 @@ else if (Model.Data is not null)
     </section>
 
     <script id="admin-dashboard-data" type="application/json">@Html.Raw(d.ChartData)</script>
-    @section Scripts {
-        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-        <script>
-            (() => {
-                const node = document.getElementById('admin-dashboard-data');
-                if (!node || typeof Chart === 'undefined') return;
-                const data = JSON.parse(node.textContent || '{}');
-                const ink = '#25231f';
-                const accent = '#a74432';
-                const mid = '#8d8880';
-                const neutral = '#c9c3b7';
-                const slate = '#536b85';
+}
 
-                new Chart(document.getElementById('inventoryStatusChart'), {
-                    type: 'doughnut',
-                    data: { labels: ['Available', 'Reserved', 'Sold'], datasets: [{ data: data.inventory, backgroundColor: [slate, mid, accent], borderWidth: 2 }] },
-                    options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { position: 'bottom' } } }
-                });
-
-                new Chart(document.getElementById('inquiryStatusChart'), {
-                    type: 'bar',
-                    data: { labels: ['Unassigned', 'Assigned', 'Replied'], datasets: [{ label: 'Inquiries', data: data.inquiries, backgroundColor: [accent, mid, slate], maxBarThickness: 40 }] },
-                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
-                });
-
-                new Chart(document.getElementById('brandsChart'), {
-                    type: 'bar',
-                    data: { labels: data.brandNames, datasets: [{ label: 'Cars', data: data.brandCounts, backgroundColor: ink, maxBarThickness: 32 }] },
-                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
-                });
-
-                new Chart(document.getElementById('monthlySalesChart'), {
-                    type: 'line',
-                    data: { labels: data.months, datasets: [{ label: 'Sales ($)', data: data.monthlyRevenue, borderColor: slate, backgroundColor: 'transparent', tension: 0.2, borderWidth: 2 }] },
-                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
-                });
-            })();
-        </script>
-    }
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+    <script src="~/js/charts.js" asp-append-version="true" defer></script>
 }

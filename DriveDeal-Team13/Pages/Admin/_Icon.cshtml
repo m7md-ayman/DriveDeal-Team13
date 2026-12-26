@@ -1,0 +1,54 @@
+@model string
+<svg class="admin-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    @switch (Model)
+    {
+        case "home":
+            <path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M9 20v-6h6v6" />
+            break;
+        case "users":
+            <circle cx="9" cy="8" r="3.5" /><path d="M2 20a7 6 0 0 1 14 0M16 5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 4 6" />
+            break;
+        case "tag":
+            <path d="M3 3h9l9 9-9 9-9-9z" /><circle cx="8" cy="8" r="1" />
+            break;
+        case "catalog":
+            <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
+            break;
+        case "car":
+            <path d="M5 17H2v-5l2-4a2 2 0 0 1 2-1h6c2 0 3 2 4 3l5 1.5q1 .5 1 2V17h-3M9 17h6" /><circle cx="7" cy="17" r="2" /><circle cx="17" cy="17" r="2" />
+            break;
+        case "checklist":
+            <rect x="8" y="3" width="8" height="4" rx="1" /><path d="M8 5H5v16h14V5h-3M8 14l3 3 5-6" />
+            break;
+        case "assign":
+            <circle cx="9" cy="8" r="3.5" /><path d="M2 20a7 6 0 0 1 14 0m0-11 2 2 4-4" />
+            break;
+        case "message":
+            <path d="M4 4h16q1 0 1 1v11q0 1-1 1H9l-6 4V5q0-1 1-1ZM8 9h8m-8 4h5" />
+            break;
+        case "sales":
+            <path d="M4 19V5m0 14h17M8 15v-3m5 3V8m5 7V5" />
+            break;
+        case "profile":
+            <circle cx="12" cy="8" r="3.5" /><path d="M5 20c.7-3.5 3-5.5 7-5.5s6.3 2 7 5.5" />
+            break;
+        case "add":
+            <path d="M12 4v16M4 12h16" />
+            break;
+        case "edit":
+            <path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" />
+            break;
+        case "delete":
+            <path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 4v6m4-6v6" />
+            break;
+        case "eye":
+            <path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z" /><circle cx="12" cy="12" r="3" />
+            break;
+        case "download":
+            <path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5" />
+            break;
+        case "arrow":
+            <path d="M5 12h14m-6-6 6 6-6 6" />
+            break;
+    }
+</svg>

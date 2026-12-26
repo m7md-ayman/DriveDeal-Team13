@@ -1,5 +1,6 @@
 (() => {
-  const dataNode = document.getElementById('dashboard-data') || document.getElementById('sales-data');
+  const adminDashboard = document.getElementById('admin-dashboard-data');
+  const dataNode = adminDashboard || document.getElementById('dashboard-data') || document.getElementById('sales-data');
   if (!dataNode || typeof Chart === 'undefined') return;
   const data = JSON.parse(dataNode.textContent || '{}');
   if (!Array.isArray(data.months)) return;
@@ -59,7 +60,28 @@
     new Chart(canvas, { type: 'doughnut', data: { labels, datasets: [{ data: chartValues, backgroundColor: colors, borderColor: '#ffffff', borderWidth: 2, hoverOffset: 0 }] }, options: { animation: { duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 500, easing: 'easeOutQuart' }, responsive: true, maintainAspectRatio: false, cutout: '68%', plugins: { legend: { display: false }, tooltip: { callbacks: { label: context => ` ${context.label}: ${context.raw}` } } } } });
   };
 
-  if (document.getElementById('dashboard-data')) {
+  if (adminDashboard) {
+    doughnut('inventoryStatusChart', ['Available', 'Reserved', 'Sold'], data.inventory, [emerald, amber, accent]);
+    line('monthlySalesChart', data.months, data.monthlyRevenue, 'Sales');
+    const counts = (id, labels, values, label, colors) => {
+      new Chart(document.getElementById(id), {
+        type: 'bar',
+        data: { labels, datasets: [{ label, data: values, backgroundColor: colors, borderRadius: 4, maxBarThickness: 28 }] },
+        options: {
+          animation: { duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 500 },
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, ticks: { precision: 0, padding: 8 }, grid: axisMoney.grid },
+            x: { grid: { display: false }, border: { display: false } }
+          }
+        }
+      });
+    };
+    counts('inquiryStatusChart', ['Unassigned', 'Assigned', 'Replied'], data.inquiries, 'Inquiries', [amber, accent, emerald]);
+    counts('brandsChart', data.brandNames, data.brandCounts, 'Cars', [accent, emerald, amber, mid]);
+  } else if (document.getElementById('dashboard-data')) {
     line('revenueChart', data.months, data.revenue, 'Revenue');
     const agents = data.agentNames.map((name, index) => ({ name, value: data.agentRevenue[index] })).sort((a, b) => b.value - a.value);
     bar('agentChart', agents.map(agent => agent.name), agents.map(agent => agent.value), 'Sales value', false, { wrapLabels: true, compact: true });

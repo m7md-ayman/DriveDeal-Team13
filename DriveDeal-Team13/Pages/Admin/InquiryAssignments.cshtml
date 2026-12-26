@@ -1,13 +1,13 @@
 @page "/Admin/InquiryAssignments"
 @model DriveDeal_Team13.Pages.Admin.InquiryAssignmentsModel
-@{ ViewData["Title"] = "Assign Inquiries"; }
+@{ ViewData["Title"] = "Assign inquiries"; }
 
-<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+<div class="dd-page-heading d-flex flex-wrap justify-content-between align-items-end gap-3">
     <div>
-        <h1 class="h2">Assign Inquiries to Sales Agents</h1>
+        <h1 class="h2">Assign inquiries</h1>
         <p class="text-secondary mb-0">Route customer and guest inquiries to active sales agents and monitor replies.</p>
     </div>
-    <a class="btn btn-outline-primary" asp-page="/Admin/InquiryAssignments" asp-route-status="Unassigned">Show Unassigned (@Model.UnassignedCount)</a>
+    <a class="btn btn-outline-primary" asp-page="/Admin/InquiryAssignments" asp-route-status="Unassigned">Show unassigned (@Model.UnassignedCount)</a>
 </div>
 
 @if (TempData["Notice"] is string notice) { <div class="alert alert-success" role="status">@notice</div> }
@@ -15,19 +15,51 @@
 @if (Model.DatabaseError is not null) { <div class="alert alert-danger" role="alert">@Model.DatabaseError</div> }
 
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Unassigned</div><div class="fs-3 fw-semibold">@Model.UnassignedCount</div><small class="text-secondary">Needs agent routing</small></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Assigned</div><div class="fs-3 fw-semibold">@Model.AssignedCount</div><small class="text-secondary">Awaiting agent reply</small></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Replied</div><div class="fs-3 fw-semibold">@Model.RepliedCount</div><small class="text-secondary">Answered by agents</small></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Total Inquiries</div><div class="fs-3 fw-semibold">@Model.TotalCount</div><small class="text-secondary">Customers and guests</small></div></div></div>
+    <div class="col-6 col-xl-3">
+        <div class="card h-100 dd-kpi-card">
+            <div class="card-body">
+                <div class="small text-secondary">Unassigned</div>
+                <div class="dd-kpi-value">@Model.UnassignedCount</div>
+                <small class="text-secondary">Needs agent routing</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card h-100 dd-kpi-card">
+            <div class="card-body">
+                <div class="small text-secondary">Assigned</div>
+                <div class="dd-kpi-value">@Model.AssignedCount</div>
+                <small class="text-secondary">Awaiting agent reply</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card h-100 dd-kpi-card">
+            <div class="card-body">
+                <div class="small text-secondary">Replied</div>
+                <div class="dd-kpi-value">@Model.RepliedCount</div>
+                <small class="text-secondary">Answered by agents</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card h-100 dd-kpi-card">
+            <div class="card-body">
+                <div class="small text-secondary">Total inquiries</div>
+                <div class="dd-kpi-value">@Model.TotalCount</div>
+                <small class="text-secondary">Customers and guests</small>
+            </div>
+        </div>
+    </div>
 </div>
 
-<form method="get" class="card card-body mb-4">
+<form method="get" class="card card-body mb-4 dd-filter-panel">
     <div class="row g-2 align-items-end">
-        <div class="col-md-3">
+        <div class="col-sm-6 col-xl-3">
             <label asp-for="Search" class="form-label">Search sender, vehicle, or message</label>
             <input asp-for="Search" class="form-control" placeholder="Search inquiries..." />
         </div>
-        <div class="col-md-2">
+        <div class="col-sm-6 col-xl-2">
             <label asp-for="Status" class="form-label">Status</label>
             <select asp-for="Status" class="form-select">
                 <option value="All">All</option>
@@ -36,7 +68,7 @@
                 <option value="Replied">Replied</option>
             </select>
         </div>
-        <div class="col-md-2">
+        <div class="col-sm-6 col-xl-2">
             <label asp-for="SenderType" class="form-label">Sender type</label>
             <select asp-for="SenderType" class="form-select">
                 <option value="All">All</option>
@@ -44,7 +76,7 @@
                 <option value="Guest">Guest</option>
             </select>
         </div>
-        <div class="col-md-3">
+        <div class="col-sm-6 col-xl-2">
             <label asp-for="AgentFilter" class="form-label">Assigned agent</label>
             <select asp-for="AgentFilter" class="form-select">
                 <option value="">All agents</option>
@@ -54,7 +86,7 @@
                 }
             </select>
         </div>
-        <div class="col-md-2 d-flex gap-2">
+        <div class="col-auto d-flex gap-2">
             <button class="btn btn-outline-primary w-100" type="submit">Filter</button>
             <a class="btn btn-outline-secondary" asp-page="/Admin/InquiryAssignments">Reset</a>
         </div>
@@ -62,19 +94,19 @@
 </form>
 
 <section class="card">
-    <div class="card-header bg-white d-flex justify-content-between">
+    <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
         <h2 class="h5 mb-0">Inquiries</h2>
         <span class="text-secondary small">@Model.Inquiries.Count shown</span>
     </div>
     <div class="table-responsive">
-        <table class="table table-striped align-middle mb-0">
+        <table class="table align-middle mb-0 dd-record-table">
             <thead>
-                <tr><th>ID</th><th>Date</th><th>Sender</th><th>Vehicle &amp; Message</th><th>Status</th><th>Assigned Agent</th><th>Action</th></tr>
+                <tr><th>Inquiry</th><th>Sender</th><th>Vehicle &amp; Message</th><th>Status</th><th>Assigned Agent</th><th>Action</th></tr>
             </thead>
             <tbody>
                 @if (Model.Inquiries.Count == 0)
                 {
-                    <tr><td colspan="7" class="text-center text-secondary py-4">No matching inquiries found.</td></tr>
+                    <tr><td colspan="6" class="text-center text-secondary py-4">No matching inquiries found.</td></tr>
                 }
                 else
                 {
@@ -82,29 +114,28 @@
                     {
                         var badge = inq.Status switch
                         {
-                            "Replied" => "text-bg-success",
-                            "Assigned" => "text-bg-primary",
-                            _ => "text-bg-warning"
+                            "Replied" => "is-paid",
+                            "Assigned" => "is-info",
+                            _ => "is-upcoming"
                         };
                         <tr>
-                            <td>@inq.Id</td>
-                            <td class="text-nowrap">@inq.DateSent.ToString("dd MMM yyyy")</td>
+                            <td><strong>#@inq.Id</strong><small class="d-block text-secondary text-nowrap">@inq.DateSent.ToString("dd MMM yyyy")</small></td>
                             <td>
-                                <div class="fw-medium">@inq.SenderName</div>
-                                <small class="text-secondary">@inq.SenderType · @inq.SenderEmail</small>
+                                <div class="dd-record-sender-name">@inq.SenderName</div>
+                                <small class="dd-record-sender-type text-break">@inq.SenderType · @inq.SenderEmail</small>
                             </td>
-                            <td style="max-width: 340px;">
+                            <td class="admin-message">
                                 <div class="small text-secondary">@inq.CarLabel</div>
                                 <div>@inq.Message</div>
                                 @if (!string.IsNullOrWhiteSpace(inq.Reply))
                                 {
                                     <details class="mt-1">
                                         <summary class="small text-primary">View reply</summary>
-                                        <div class="small border rounded p-2 mt-1 bg-white">@inq.Reply</div>
+                                        <div class="dd-inquiry-reply-box small mt-2">@inq.Reply</div>
                                     </details>
                                 }
                             </td>
-                            <td><span class="badge @badge">@inq.Status</span></td>
+                            <td><span class="dd-status-dot-pill @badge">@inq.Status</span></td>
                             <td>
                                 <div>@inq.AgentName</div>
                                 @if (inq.AssignedByAdmin != "—")
@@ -126,7 +157,7 @@
                                             <input type="hidden" name="SenderType" value="@Model.SenderType" />
                                             <input type="hidden" name="AgentFilter" value="@Model.AgentFilter" />
                                             <input type="hidden" name="Search" value="@Model.Search" />
-                                            <select name="agentId" class="form-select form-select-sm" style="min-width: 150px;" required>
+                                            <select name="agentId" class="form-select form-select-sm" aria-label="Sales agent for inquiry @inq.Id" required>
                                                 <option value="0">Choose agent…</option>
                                                 @foreach (var opt in Model.ActiveAgents)
                                                 {

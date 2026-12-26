@@ -1,15 +1,19 @@
 @page "/Admin/Accounts"
 @model DriveDeal_Team13.Pages.Admin.AccountsModel
-@{ ViewData["Title"] = "Manage Accounts"; }
+@{
+    ViewData["Title"] = "Manage accounts";
+    Dictionary<string, string?> FilterRoutes() => new()
+    {
+        ["Tab"] = Model.Tab,
+        ["Search"] = Model.Search,
+        ["StatusFilter"] = Model.StatusFilter
+    };
+}
 
-<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+<div class="dd-page-heading d-flex flex-wrap justify-content-between align-items-end gap-3">
     <div>
-        <h1 class="h2">Manage Accounts</h1>
+        <h1 class="h2">Manage accounts</h1>
         <p class="text-secondary mb-0">Create, edit, suspend, or remove customer and sales agent accounts.</p>
-    </div>
-    <div class="btn-group" role="group" aria-label="Account role tabs">
-        <a class="btn @(Model.Tab == "Customers" ? "btn-primary" : "btn-outline-primary")" asp-page="/Admin/Accounts" asp-route-tab="Customers">Customers (@Model.TotalCustomers)</a>
-        <a class="btn @(Model.Tab == "Agents" ? "btn-primary" : "btn-outline-primary")" asp-page="/Admin/Accounts" asp-route-tab="Agents">Sales Agents (@Model.TotalAgents)</a>
     </div>
 </div>
 
@@ -18,43 +22,80 @@
 @if (Model.DatabaseError is not null) { <div class="alert alert-danger" role="alert">@Model.DatabaseError</div> }
 
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Total Customers</div><div class="fs-3 fw-semibold">@Model.TotalCustomers</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Total Sales Agents</div><div class="fs-3 fw-semibold">@Model.TotalAgents</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Active Accounts</div><div class="fs-3 fw-semibold">@Model.ActiveCount</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Suspended Accounts</div><div class="fs-3 fw-semibold">@Model.SuspendedCount</div></div></div></div>
+    <div class="col-6 col-xl-3">
+        <div class="card h-100 dd-kpi-card">
+            <div class="card-body">
+                <div class="small text-secondary">Total customers</div>
+                <div class="dd-kpi-value">@Model.TotalCustomers</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card h-100 dd-kpi-card">
+            <div class="card-body">
+                <div class="small text-secondary">Total sales agents</div>
+                <div class="dd-kpi-value">@Model.TotalAgents</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card h-100 dd-kpi-card">
+            <div class="card-body">
+                <div class="small text-secondary">Active accounts</div>
+                <div class="dd-kpi-value">@Model.ActiveCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card h-100 dd-kpi-card">
+            <div class="card-body">
+                <div class="small text-secondary">Suspended accounts</div>
+                <div class="dd-kpi-value">@Model.SuspendedCount</div>
+            </div>
+        </div>
+    </div>
 </div>
 
-<form method="get" class="card card-body mb-4">
-    <input type="hidden" name="Tab" value="@Model.Tab" />
-    <div class="row g-2 align-items-end">
-        <div class="col-md-5">
-            <label asp-for="Search" class="form-label">Search name, username, or email</label>
-            <input asp-for="Search" class="form-control" placeholder="e.g. Alex, alex.morgan..." />
-        </div>
-        <div class="col-md-3">
-            <label asp-for="StatusFilter" class="form-label">Account status</label>
-            <select asp-for="StatusFilter" class="form-select">
-                <option value="All">All statuses</option>
-                <option value="Active">Active</option>
-                <option value="Suspended">Suspended</option>
-            </select>
-        </div>
-        <div class="col-md-2"><button class="btn btn-outline-primary w-100" type="submit">Filter</button></div>
-        <div class="col-md-2"><a class="btn btn-outline-secondary w-100" asp-page="/Admin/Accounts" asp-route-tab="@Model.Tab">Reset</a></div>
-    </div>
-</form>
+<nav class="dd-record-tabs" aria-label="Account types">
+    <a class="dd-record-tab" asp-page="/Admin/Accounts" asp-route-tab="Customers" aria-current="@(Model.Tab == "Customers" ? "page" : null)">Customers (@Model.TotalCustomers)</a>
+    <a class="dd-record-tab" asp-page="/Admin/Accounts" asp-route-tab="Agents" aria-current="@(Model.Tab == "Agents" ? "page" : null)">Sales agents (@Model.TotalAgents)</a>
+</nav>
 
-@if (Model.Tab == "Customers")
-{
-    <section class="card mb-4">
-        <div class="card-header bg-white d-flex justify-content-between">
-            <h2 class="h5 mb-0">Customer accounts</h2>
-            <span class="text-secondary small">@Model.Customers.Count shown</span>
+<section class="card dd-owner-record-list">
+    <div class="card-header bg-white d-flex flex-wrap align-items-center gap-2">
+        <h2 class="h5 mb-0">@(Model.Tab == "Agents" ? "Sales agent accounts" : "Customer accounts")</h2>
+        <span class="text-secondary small">@(Model.Tab == "Customers" ? Model.Customers.Count : Model.Agents.Count) shown</span>
+        <a class="btn btn-primary btn-sm text-white ms-auto d-inline-flex align-items-center gap-1" asp-page="/Admin/Accounts" asp-all-route-data="FilterRoutes()" asp-route-add="1" data-keep-scroll>
+            <partial name="_Icon" model='"add"' />@(Model.Tab == "Agents" ? "Add sales agent" : "Add customer")
+        </a>
+    </div>
+    <form method="get" class="dd-filter-panel card-body border-bottom">
+        <input type="hidden" name="Tab" value="@Model.Tab" />
+        <div class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label asp-for="Search" class="form-label">Search name, username, or email</label>
+                <input asp-for="Search" class="form-control" placeholder="e.g. Alex, alex.morgan..." />
+            </div>
+            <div class="col-md-3">
+                <label asp-for="StatusFilter" class="form-label">Account status</label>
+                <select asp-for="StatusFilter" class="form-select">
+                    <option value="All">All statuses</option>
+                    <option value="Active">Active</option>
+                    <option value="Suspended">Suspended</option>
+                </select>
+            </div>
+            <div class="col-auto d-flex gap-2">
+                <button class="btn btn-outline-primary" type="submit">Filter</button>
+                <a class="btn btn-outline-secondary" asp-page="/Admin/Accounts" asp-route-tab="@Model.Tab">Reset</a>
+            </div>
         </div>
+    </form>
+    @if (Model.Tab == "Customers")
+    {
         <div class="table-responsive">
-            <table class="table table-striped align-middle mb-0">
+            <table class="table align-middle mb-0 dd-record-table">
                 <thead>
-                    <tr><th>ID</th><th>Customer</th><th>Username</th><th>Email</th><th>Phone</th><th>Assigned Agent</th><th>Status</th><th>Actions</th></tr>
+                    <tr><th>ID</th><th>Customer</th><th>Username</th><th>Email</th><th>Phone</th><th>Assigned Agent</th><th>Status</th><th class="dd-record-actions-heading">Actions</th></tr>
                 </thead>
                 <tbody>
                     @if (Model.Customers.Count == 0)
@@ -67,27 +108,27 @@
                         {
                             <tr>
                                 <td>@c.Id</td>
-                                <td>@c.FullName</td>
-                                <td><code>@c.Username</code></td>
+                                <td><strong>@c.FullName</strong></td>
+                                <td>@c.Username</td>
                                 <td>@c.Email</td>
                                 <td>@(string.IsNullOrWhiteSpace(c.Phone) ? "—" : c.Phone)</td>
-                                <td>@c.AssignedAgentName</td>
+                                <td>@(string.IsNullOrWhiteSpace(c.AssignedAgentName) ? "Unassigned" : c.AssignedAgentName)</td>
                                 <td>
                                     <form method="post" asp-page-handler="ToggleStatus">
                                         <input type="hidden" name="id" value="@c.Id" />
                                         <input type="hidden" name="accountType" value="Customer" />
                                         <input type="hidden" name="Search" value="@Model.Search" />
                                         <input type="hidden" name="StatusFilter" value="@Model.StatusFilter" />
-                                        <button class="btn btn-sm @(c.Status == "Active" ? "btn-success" : "btn-secondary")" type="submit">@c.Status</button>
+                                        <button class="btn btn-sm @(c.Status == "Active" ? "dd-status-active" : "dd-status-suspended")" type="submit" title="@(c.Status == "Active" ? "Suspend" : "Activate") @c.FullName">@c.Status</button>
                                     </form>
                                 </td>
-                                <td>
-                                    <div class="d-flex gap-2">
-                                        <a class="btn btn-sm btn-outline-primary" asp-page="/Admin/Accounts" asp-route-tab="Customers" asp-route-edit="@c.Id">Edit</a>
-                                        <form method="post" asp-page-handler="Delete" onsubmit="return confirm('Delete customer @c.FullName?');">
+                                <td class="dd-record-actions">
+                                    <div class="dd-action-row">
+                                        <a class="btn dd-record-icon-button" asp-page="/Admin/Accounts" asp-all-route-data="FilterRoutes()" asp-route-edit="@c.Id" data-keep-scroll title="Edit" aria-label="Edit customer @c.FullName"><partial name="_Icon" model='"edit"' /></a>
+                                        <form method="post" asp-page-handler="Delete" data-confirm="Delete customer @c.FullName?">
                                             <input type="hidden" name="id" value="@c.Id" />
                                             <input type="hidden" name="accountType" value="Customer" />
-                                            <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+                                            <button class="btn dd-record-icon-button dd-record-delete" aria-label="Delete customer @c.FullName" title="Delete" type="submit"><partial name="_Icon" model='"delete"' /></button>
                                         </form>
                                     </div>
                                 </td>
@@ -97,19 +138,13 @@
                 </tbody>
             </table>
         </div>
-    </section>
-}
-else
-{
-    <section class="card mb-4">
-        <div class="card-header bg-white d-flex justify-content-between">
-            <h2 class="h5 mb-0">Sales agent accounts</h2>
-            <span class="text-secondary small">@Model.Agents.Count shown</span>
-        </div>
+    }
+    else
+    {
         <div class="table-responsive">
-            <table class="table table-striped align-middle mb-0">
+            <table class="table align-middle mb-0 dd-record-table">
                 <thead>
-                    <tr><th>ID</th><th>Agent</th><th>Username</th><th>Email</th><th>Hire Date</th><th>Commission</th><th>Customers / Sales</th><th>Status</th><th>Actions</th></tr>
+                    <tr><th>ID</th><th>Agent</th><th>Username</th><th>Email</th><th>Hire Date</th><th>Commission</th><th>Customers / Sales</th><th>Status</th><th class="dd-record-actions-heading">Actions</th></tr>
                 </thead>
                 <tbody>
                     @if (Model.Agents.Count == 0)
@@ -122,8 +157,8 @@ else
                         {
                             <tr>
                                 <td>@a.Id</td>
-                                <td>@a.FullName</td>
-                                <td><code>@a.Username</code></td>
+                                <td><strong>@a.FullName</strong></td>
+                                <td>@a.Username</td>
                                 <td>@a.Email</td>
                                 <td>@a.HireDate.ToString("dd MMM yyyy")</td>
                                 <td>@a.CommissionRate.ToString("0.00")%</td>
@@ -134,16 +169,16 @@ else
                                         <input type="hidden" name="accountType" value="Agent" />
                                         <input type="hidden" name="Search" value="@Model.Search" />
                                         <input type="hidden" name="StatusFilter" value="@Model.StatusFilter" />
-                                        <button class="btn btn-sm @(a.Status == "Active" ? "btn-success" : "btn-secondary")" type="submit">@a.Status</button>
+                                        <button class="btn btn-sm @(a.Status == "Active" ? "dd-status-active" : "dd-status-suspended")" type="submit" title="@(a.Status == "Active" ? "Suspend" : "Activate") @a.FullName">@a.Status</button>
                                     </form>
                                 </td>
-                                <td>
-                                    <div class="d-flex gap-2">
-                                        <a class="btn btn-sm btn-outline-primary" asp-page="/Admin/Accounts" asp-route-tab="Agents" asp-route-edit="@a.Id">Edit</a>
-                                        <form method="post" asp-page-handler="Delete" onsubmit="return confirm('Delete sales agent @a.FullName?');">
+                                <td class="dd-record-actions">
+                                    <div class="dd-action-row">
+                                        <a class="btn dd-record-icon-button" asp-page="/Admin/Accounts" asp-all-route-data="FilterRoutes()" asp-route-edit="@a.Id" data-keep-scroll title="Edit" aria-label="Edit sales agent @a.FullName"><partial name="_Icon" model='"edit"' /></a>
+                                        <form method="post" asp-page-handler="Delete" data-confirm="Delete sales agent @a.FullName?">
                                             <input type="hidden" name="id" value="@a.Id" />
                                             <input type="hidden" name="accountType" value="Agent" />
-                                            <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+                                            <button class="btn dd-record-icon-button dd-record-delete" aria-label="Delete sales agent @a.FullName" title="Delete" type="submit"><partial name="_Icon" model='"delete"' /></button>
                                         </form>
                                     </div>
                                 </td>
@@ -153,102 +188,103 @@ else
                 </tbody>
             </table>
         </div>
-    </section>
-}
-
-<section class="card">
-    <div class="card-header bg-white">
-        <h2 class="h5 mb-0">@(Model.IsEdit ? "Edit" : "Create") @(Model.Tab == "Agents" ? "Sales Agent" : "Customer") Account</h2>
-    </div>
-    <div class="card-body">
-        <form method="post" asp-page-handler="Save">
-            <input type="hidden" asp-for="IsEdit" />
-            <input type="hidden" asp-for="EditId" />
-            <input type="hidden" asp-for="AccountType" />
-            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
-            <div class="row g-3">
-                <div class="col-md-4">
-                    <label asp-for="FirstName" class="form-label">First name</label>
-                    <input asp-for="FirstName" class="form-control" maxlength="50" required />
-                </div>
-                <div class="col-md-4">
-                    <label asp-for="LastName" class="form-label">Last name</label>
-                    <input asp-for="LastName" class="form-control" maxlength="50" required />
-                </div>
-                <div class="col-md-4">
-                    <label asp-for="Username" class="form-label">Username</label>
-                    @if (Model.IsEdit)
-                    {
-                        <input asp-for="Username" class="form-control" readonly />
-                    }
-                    else
-                    {
-                        <input asp-for="Username" class="form-control" maxlength="50" minlength="3" required />
-                    }
-                </div>
-                <div class="col-md-4">
-                    <label asp-for="Email" class="form-label">Email</label>
-                    <input asp-for="Email" type="email" class="form-control" maxlength="255" required />
-                </div>
-                <div class="col-md-4">
-                    <label asp-for="Phone" class="form-label">Phone</label>
-                    <input asp-for="Phone" class="form-control" maxlength="20" placeholder="+20 111 000 0000" />
-                </div>
-                <div class="col-md-4">
-                    <label asp-for="Password" class="form-label">@(Model.IsEdit ? "New password (optional)" : "Password")</label>
-                    @if (Model.IsEdit)
-                    {
-                        <input asp-for="Password" type="password" class="form-control" minlength="8" autocomplete="new-password" />
-                    }
-                    else
-                    {
-                        <input asp-for="Password" type="password" class="form-control" minlength="8" required autocomplete="new-password" />
-                    }
-                </div>
-
-                @if (Model.Tab == "Customers")
-                {
-                    <div class="col-md-6">
-                        <label asp-for="AssignedAgentId" class="form-label">Assigned sales agent</label>
-                        <select asp-for="AssignedAgentId" class="form-select" required>
-                            <option value="0">Choose an active sales agent…</option>
-                            @foreach (var agent in Model.ActiveAgents)
-                            {
-                                <option value="@agent.Id">@agent.Label</option>
-                            }
-                        </select>
-                    </div>
-                }
-                else
-                {
-                    <div class="col-md-4">
-                        <label asp-for="HireDate" class="form-label">Hire date</label>
-                        <input asp-for="HireDate" type="date" class="form-control" required />
-                    </div>
-                    <div class="col-md-4">
-                        <label asp-for="CommissionRate" class="form-label">Commission rate (%)</label>
-                        <input asp-for="CommissionRate" type="number" step="0.25" min="0" max="100" class="form-control" required />
-                    </div>
-                }
-
-                @if (Model.IsEdit)
-                {
-                    <div class="col-md-4">
-                        <label asp-for="AccountStatus" class="form-label">Account status</label>
-                        <select asp-for="AccountStatus" class="form-select">
-                            <option value="Active">Active</option>
-                            <option value="Suspended">Suspended</option>
-                        </select>
-                    </div>
-                }
-            </div>
-            <div class="mt-3 d-flex gap-2">
-                <button class="btn btn-primary" type="submit">@(Model.IsEdit ? "Save changes" : "Create account")</button>
-                @if (Model.IsEdit)
-                {
-                    <a class="btn btn-outline-secondary" asp-page="/Admin/Accounts" asp-route-tab="@Model.Tab">Cancel</a>
-                }
-            </div>
-        </form>
-    </div>
+    }
 </section>
+
+@if (Model.IsEdit || Request.Query["add"] == "1" || HttpMethods.IsPost(Request.Method))
+{
+    <dialog open class="dd-record-modal-panel dd-modal-wide dd-owner-record-form" aria-labelledby="editorTitle">
+        <div class="dd-record-modal-header">
+            <h2 class="h5 mb-0" id="editorTitle">@(Model.IsEdit ? "Edit" : "Add") @(Model.Tab == "Agents" ? "sales agent" : "customer")</h2>
+            <a class="dd-modal-close text-decoration-none" asp-page="/Admin/Accounts" asp-all-route-data="FilterRoutes()" aria-label="Close editor" data-keep-scroll>×</a>
+        </div>
+        <div class="dd-record-modal-body">
+            @if (Model.DatabaseError is not null)
+            {
+                <div class="alert alert-danger" role="alert">@Model.DatabaseError</div>
+            }
+            <form method="post" asp-page-handler="Save" asp-all-route-data="FilterRoutes()">
+                <input type="hidden" asp-for="IsEdit" />
+                <input type="hidden" asp-for="EditId" />
+                <input type="hidden" asp-for="AccountType" />
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label asp-for="FirstName" class="form-label">First name</label>
+                        <input asp-for="FirstName" class="form-control" maxlength="50" required />
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="LastName" class="form-label">Last name</label>
+                        <input asp-for="LastName" class="form-control" maxlength="50" required />
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="Username" class="form-label">Username</label>
+                        @if (Model.IsEdit)
+                        {
+                            <input asp-for="Username" class="form-control" readonly />
+                        }
+                        else
+                        {
+                            <input asp-for="Username" class="form-control" maxlength="50" minlength="3" required />
+                        }
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="Email" class="form-label">Email</label>
+                        <input asp-for="Email" type="email" class="form-control" maxlength="255" required />
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="Phone" class="form-label">Phone</label>
+                        <input asp-for="Phone" class="form-control" maxlength="20" placeholder="+20 111 000 0000" />
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="Password" class="form-label">@(Model.IsEdit ? "New password (optional)" : "Password")</label>
+                        <div class="input-group">
+                            <input asp-for="Password" type="password" class="form-control" minlength="8" required="@(!Model.IsEdit)" autocomplete="new-password" />
+                            <partial name="_PasswordToggle" model='"Password"' />
+                        </div>
+                    </div>
+
+                    @if (Model.Tab == "Customers")
+                    {
+                        <div class="col-md-6">
+                            <label asp-for="AssignedAgentId" class="form-label">Assigned sales agent</label>
+                            <select asp-for="AssignedAgentId" class="form-select" required>
+                                <option value="0">Choose an active sales agent…</option>
+                                @foreach (var agent in Model.ActiveAgents)
+                                {
+                                    <option value="@agent.Id">@agent.Label</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="col-md-4">
+                            <label asp-for="HireDate" class="form-label">Hire date</label>
+                            <input asp-for="HireDate" type="date" class="form-control" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="CommissionRate" class="form-label">Commission rate (%)</label>
+                            <input asp-for="CommissionRate" type="number" step="0.25" min="0" max="100" class="form-control" required />
+                        </div>
+                    }
+
+                    @if (Model.IsEdit)
+                    {
+                        <div class="col-md-4">
+                            <label asp-for="AccountStatus" class="form-label">Account status</label>
+                            <select asp-for="AccountStatus" class="form-select">
+                                <option value="Active">Active</option>
+                                <option value="Suspended">Suspended</option>
+                            </select>
+                        </div>
+                    }
+                </div>
+                <div class="mt-4 d-flex flex-wrap gap-2">
+                    <button class="btn btn-primary" type="submit">@(Model.IsEdit ? "Save changes" : "Create account")</button>
+                    <a class="btn btn-outline-secondary" asp-page="/Admin/Accounts" asp-all-route-data="FilterRoutes()" data-keep-scroll>Cancel</a>
+                </div>
+            </form>
+        </div>
+    </dialog>
+}

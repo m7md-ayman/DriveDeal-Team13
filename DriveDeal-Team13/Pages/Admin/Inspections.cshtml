@@ -1,20 +1,26 @@
 @page "/Admin/Inspections"
 @model DriveDeal_Team13.Pages.Admin.InspectionsModel
-@{ ViewData["Title"] = "Car Inspections"; }
+@{
+    ViewData["Title"] = "Car inspections";
+    Dictionary<string, string?> FilterRoutes() => new()
+    {
+        ["CarId"] = Model.CarId.ToString()
+    };
+}
 
-<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+<div class="dd-page-heading d-flex flex-wrap justify-content-between align-items-end gap-3">
     <div>
-        <h1 class="h2">Car Inspections</h1>
+        <h1 class="h2">Car inspections</h1>
         <p class="text-secondary mb-0">Record and review part-by-part inspection checklists for showroom vehicles.</p>
     </div>
-    <a class="btn btn-outline-primary" asp-page="/Admin/Cars">Back to Inventory</a>
+    <a class="btn btn-outline-primary" asp-page="/Admin/Cars">Back to inventory</a>
 </div>
 
 @if (TempData["Notice"] is string notice) { <div class="alert alert-success" role="status">@notice</div> }
 @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
 @if (Model.DatabaseError is not null) { <div class="alert alert-danger" role="alert">@Model.DatabaseError</div> }
 
-<form method="get" class="card card-body mb-4">
+<form method="get" class="card card-body mb-4 dd-filter-panel">
     <div class="row g-2 align-items-end">
         <div class="col-md-9">
             <label asp-for="CarId" class="form-label">Select vehicle</label>
@@ -36,21 +42,21 @@
     var car = Model.SelectedCar;
     <div class="row g-3 mb-4">
         <div class="col-md-4">
-            <div class="card h-100"><div class="card-body">
+            <div class="card h-100 dd-kpi-card"><div class="card-body">
                 <div class="small text-secondary">Selected vehicle</div>
                 <div class="fs-5 fw-semibold">@car.DisplayTitle</div>
-                <small class="text-secondary">Plate: @(string.IsNullOrWhiteSpace(car.PlateNumber) ? "—" : car.PlateNumber) · VIN: <code>@car.ChassisNumber</code></small>
+                <small class="text-secondary">Plate: @(string.IsNullOrWhiteSpace(car.PlateNumber) ? "—" : car.PlateNumber) · VIN: @car.ChassisNumber</small>
             </div></div>
         </div>
         <div class="col-md-4">
-            <div class="card h-100"><div class="card-body">
+            <div class="card h-100 dd-kpi-card"><div class="card-body">
                 <div class="small text-secondary">Specifications</div>
                 <div class="fs-5 fw-semibold">$@car.AskingPrice.ToString("N0")</div>
                 <small class="text-secondary">@car.Color · @car.Transmission · @car.Mileage.ToString("N0") km</small>
             </div></div>
         </div>
         <div class="col-md-4">
-            <div class="card h-100"><div class="card-body">
+            <div class="card h-100 dd-kpi-card"><div class="card-body">
                 <div class="small text-secondary">Inspection summary</div>
                 <div class="fs-5 fw-semibold">@Model.Items.Count checked parts</div>
                 <small class="text-secondary">
@@ -63,103 +69,106 @@
         </div>
     </div>
 
-    <div class="row g-4">
-        <section class="col-lg-8">
-            <div class="card">
-                <div class="card-header bg-white d-flex justify-content-between">
-                    <h2 class="h5 mb-0">Inspection checklist</h2>
-                    <span class="badge @(car.Status == "Available" ? "text-bg-success" : car.Status == "Reserved" ? "text-bg-warning" : "text-bg-secondary")">@car.Status</span>
-                </div>
-                <div class="table-responsive">
-                    <table class="table table-striped align-middle mb-0">
-                        <thead><tr><th>#</th><th>Part checked</th><th>Condition</th><th>Notes</th><th>Inspector</th><th>Actions</th></tr></thead>
-                        <tbody>
-                            @if (Model.Items.Count == 0)
-                            {
-                                <tr><td colspan="6" class="text-center text-secondary py-4">No inspection items recorded for this vehicle yet.</td></tr>
-                            }
-                            else
-                            {
-                                @foreach (var item in Model.Items)
-                                {
-                                    var badge = item.ItemCondition switch
-                                    {
-                                        "Excellent" => "text-bg-success",
-                                        "Good" => "text-bg-primary",
-                                        "Fair" => "text-bg-warning",
-                                        _ => "text-bg-danger"
-                                    };
-                                    <tr>
-                                        <td>@item.ItemNumber</td>
-                                        <td class="fw-medium">@item.PartChecked</td>
-                                        <td><span class="badge @badge">@item.ItemCondition</span></td>
-                                        <td>@(string.IsNullOrWhiteSpace(item.Notes) ? "—" : item.Notes)</td>
-                                        <td class="text-nowrap">@item.InspectedBy</td>
-                                        <td>
-                                            <div class="d-flex gap-2">
-                                                <a class="btn btn-sm btn-outline-primary" asp-page="/Admin/Inspections" asp-route-carId="@car.Id" asp-route-editItem="@item.ItemNumber">Edit</a>
-                                                <form method="post" asp-page-handler="Delete" onsubmit="return confirm('Remove inspection item #@item.ItemNumber (@item.PartChecked)?');">
-                                                    <input type="hidden" name="carId" value="@car.Id" />
-                                                    <input type="hidden" name="itemNumber" value="@item.ItemNumber" />
-                                                    <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
-                                                </form>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                }
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
+    <section class="card dd-owner-record-list">
+        <div class="card-header bg-white d-flex flex-wrap align-items-center gap-2">
+            <h2 class="h5 mb-0">Inspection checklist</h2>
+            <span class="dd-status-dot-pill @(car.Status == "Available" ? "is-paid" : car.Status == "Reserved" ? "is-upcoming" : "is-info")">@car.Status</span>
+            <a class="btn btn-primary btn-sm text-white ms-auto d-inline-flex align-items-center gap-1" asp-page="/Admin/Inspections" asp-all-route-data="FilterRoutes()" asp-route-add="1" data-keep-scroll>
+                <partial name="_Icon" model='"add"' />Add item
+            </a>
+        </div>
 
-        <section class="col-lg-4">
-            <div class="card">
-                <div class="card-header bg-white">
-                    <h2 class="h5 mb-0">@(Model.IsEdit ? $"Edit Item #{Model.EditItemNumber}" : "Add Inspection Item")</h2>
-                </div>
-                <div class="card-body">
-                    <form method="post" asp-page-handler="Save">
-                        <input type="hidden" asp-for="CarId" />
-                        <input type="hidden" asp-for="IsEdit" />
-                        <input type="hidden" asp-for="EditItemNumber" />
-                        <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
-                        <div class="mb-3">
-                            <label asp-for="PartChecked" class="form-label">Part checked</label>
-                            <input asp-for="PartChecked" class="form-control" list="common-parts" maxlength="50" placeholder="e.g. Engine, Brakes, Tires..." required />
-                            <datalist id="common-parts">
-                                @foreach (var part in DriveDeal_Team13.Pages.Admin.InspectionsModel.CommonParts)
-                                {
-                                    <option value="@part"></option>
-                                }
-                            </datalist>
-                        </div>
-                        <div class="mb-3">
-                            <label asp-for="ItemCondition" class="form-label">Condition</label>
-                            <select asp-for="ItemCondition" class="form-select" required>
-                                <option value="Excellent">Excellent</option>
-                                <option value="Good">Good</option>
-                                <option value="Fair">Fair</option>
-                                <option value="Poor">Poor</option>
-                            </select>
-                        </div>
-                        <div class="mb-3">
-                            <label asp-for="Notes" class="form-label">Notes (optional)</label>
-                            <textarea asp-for="Notes" class="form-control" rows="3" placeholder="Details observed during inspection..."></textarea>
-                        </div>
-                        <div class="d-flex gap-2">
-                            <button class="btn btn-primary" type="submit">@(Model.IsEdit ? "Save item" : "Add item")</button>
-                            @if (Model.IsEdit)
+        <div class="table-responsive">
+            <table class="table align-middle mb-0 dd-record-table">
+                <thead><tr><th>#</th><th>Part checked</th><th>Condition</th><th>Notes</th><th>Inspector</th><th class="dd-record-actions-heading">Actions</th></tr></thead>
+                <tbody>
+                    @if (Model.Items.Count == 0)
+                    {
+                        <tr><td colspan="6" class="text-center text-secondary py-4">No inspection items recorded for this vehicle yet.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var item in Model.Items)
+                        {
+                            var badge = item.ItemCondition switch
                             {
-                                <a class="btn btn-outline-secondary" asp-page="/Admin/Inspections" asp-route-carId="@car.Id">Cancel</a>
-                            }
-                        </div>
-                    </form>
-                </div>
+                                "Excellent" => "is-paid",
+                                "Good" => "is-info",
+                                "Fair" => "is-upcoming",
+                                _ => "is-overdue"
+                            };
+                            <tr>
+                                <td>@item.ItemNumber</td>
+                                <td class="fw-medium">@item.PartChecked</td>
+                                <td><span class="dd-status-dot-pill @badge">@item.ItemCondition</span></td>
+                                <td>@(string.IsNullOrWhiteSpace(item.Notes) ? "—" : item.Notes)</td>
+                                <td class="text-nowrap">@item.InspectedBy</td>
+                                <td class="dd-record-actions">
+                                    <div class="dd-action-row">
+                                        <a class="btn dd-record-icon-button" asp-page="/Admin/Inspections" asp-all-route-data="FilterRoutes()" asp-route-editItem="@item.ItemNumber" data-keep-scroll title="Edit" aria-label="Edit inspection item #@item.ItemNumber (@item.PartChecked)"><partial name="_Icon" model='"edit"' /></a>
+                                        <form method="post" asp-page-handler="Delete" data-confirm="Remove inspection item #@item.ItemNumber (@item.PartChecked)?">
+                                            <input type="hidden" name="carId" value="@car.Id" />
+                                            <input type="hidden" name="itemNumber" value="@item.ItemNumber" />
+                                            <button class="btn dd-record-icon-button dd-record-delete" aria-label="Delete inspection item #@item.ItemNumber (@item.PartChecked)" title="Delete" type="submit"><partial name="_Icon" model='"delete"' /></button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    @if (Model.IsEdit || Request.Query["add"] == "1" || HttpMethods.IsPost(Request.Method))
+    {
+        <dialog open class="dd-record-modal-panel dd-modal-compact dd-owner-record-form" aria-labelledby="editorTitle">
+            <div class="dd-record-modal-header">
+                <h2 class="h5 mb-0" id="editorTitle">@(Model.IsEdit ? $"Edit item #{Model.EditItemNumber}" : "Add inspection item")</h2>
+                <a class="dd-modal-close text-decoration-none" asp-page="/Admin/Inspections" asp-all-route-data="FilterRoutes()" aria-label="Close editor" data-keep-scroll>×</a>
             </div>
-        </section>
-    </div>
+            <div class="dd-record-modal-body">
+                @if (Model.DatabaseError is not null)
+                {
+                    <div class="alert alert-danger" role="alert">@Model.DatabaseError</div>
+                }
+                <form method="post" asp-page-handler="Save" asp-all-route-data="FilterRoutes()">
+                    <input type="hidden" name="CarId" value="@car.Id" />
+                    <input type="hidden" asp-for="IsEdit" />
+                    <input type="hidden" asp-for="EditItemNumber" />
+                    <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+                    <div class="mb-3">
+                        <label asp-for="PartChecked" class="form-label">Part checked</label>
+                        <input asp-for="PartChecked" class="form-control" list="common-parts" maxlength="50" placeholder="e.g. Engine, Brakes, Tires..." required />
+                        <datalist id="common-parts">
+                            @foreach (var part in DriveDeal_Team13.Pages.Admin.InspectionsModel.CommonParts)
+                            {
+                                <option value="@part"></option>
+                            }
+                        </datalist>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="ItemCondition" class="form-label">Condition</label>
+                        <select asp-for="ItemCondition" class="form-select" required>
+                            <option value="Excellent">Excellent</option>
+                            <option value="Good">Good</option>
+                            <option value="Fair">Fair</option>
+                            <option value="Poor">Poor</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="Notes" class="form-label">Notes (optional)</label>
+                        <textarea asp-for="Notes" class="form-control" rows="3" placeholder="Details observed during inspection..."></textarea>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-primary" type="submit">@(Model.IsEdit ? "Save item" : "Add item")</button>
+                        <a class="btn btn-outline-secondary" asp-page="/Admin/Inspections" asp-all-route-data="FilterRoutes()" data-keep-scroll>Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </dialog>
+    }
 }
 else
 {

@@ -1,38 +1,76 @@
 @page "/Admin/SalesOverview"
 @model DriveDeal_Team13.Pages.Admin.SalesOverviewModel
-@{ ViewData["Title"] = "Sales Overview"; }
+@{
+    ViewData["Title"] = "Sales overview";
+    Dictionary<string, string?> FilterRoutes() => new()
+    {
+        ["Search"] = Model.Search,
+        ["AgentFilter"] = Model.AgentFilter.ToString(),
+        ["PaymentType"] = Model.PaymentType,
+        ["Status"] = Model.Status,
+        ["From"] = Model.From?.ToString("yyyy-MM-dd"),
+        ["To"] = Model.To?.ToString("yyyy-MM-dd")
+    };
+}
 
-<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+<div class="dd-page-heading d-flex flex-wrap justify-content-between align-items-end gap-3">
     <div>
-        <h1 class="h2">Sales Overview</h1>
+        <h1 class="h2">Sales overview</h1>
         <p class="text-secondary mb-0">Review all showroom sales, reservations, and payment collections across agents.</p>
     </div>
-    <a class="btn btn-outline-primary"
-       asp-page-handler="Export"
-       asp-route-Search="@Model.Search"
-       asp-route-AgentFilter="@Model.AgentFilter"
-       asp-route-PaymentType="@Model.PaymentType"
-       asp-route-Status="@Model.Status"
-       asp-route-From="@(Model.From?.ToString("yyyy-MM-dd"))"
-       asp-route-To="@(Model.To?.ToString("yyyy-MM-dd"))">Download CSV</a>
+    <a class="btn btn-outline-primary d-inline-flex align-items-center gap-2" asp-page-handler="Export" asp-all-route-data="FilterRoutes()">
+        <partial name="_Icon" model='"download"' />Download CSV
+    </a>
 </div>
 
 @if (Model.DatabaseError is not null) { <div class="alert alert-danger" role="alert">@Model.DatabaseError</div> }
 
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Sales in view</div><div class="fs-3 fw-semibold">@Model.Sales.Count</div><small class="text-secondary">Matching current filters</small></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Total sale value</div><div class="fs-3 fw-semibold">$@Model.TotalValue.ToString("N0")</div><small class="text-secondary">Final agreed prices</small></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Collected</div><div class="fs-3 fw-semibold">$@Model.TotalCollected.ToString("N0")</div><small class="text-secondary">Payments marked paid</small></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Remaining balance</div><div class="fs-3 fw-semibold">$@Model.TotalBalance.ToString("N0")</div><small class="text-secondary">Outstanding across view</small></div></div></div>
+    <div class="col-6 col-xl-3">
+        <div class="card h-100 dd-kpi-card">
+            <div class="card-body">
+                <div class="small text-secondary">Sales in view</div>
+                <div class="dd-kpi-value">@Model.Sales.Count</div>
+                <small class="text-secondary">Matching current filters</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card h-100 dd-kpi-card">
+            <div class="card-body">
+                <div class="small text-secondary">Total sale value</div>
+                <div class="dd-kpi-value">$@Model.TotalValue.ToString("N0")</div>
+                <small class="text-secondary">Final agreed prices</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card h-100 dd-kpi-card">
+            <div class="card-body">
+                <div class="small text-secondary">Collected</div>
+                <div class="dd-kpi-value">$@Model.TotalCollected.ToString("N0")</div>
+                <small class="text-secondary">Payments marked paid</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card h-100 dd-kpi-card">
+            <div class="card-body">
+                <div class="small text-secondary">Remaining balance</div>
+                <div class="dd-kpi-value">$@Model.TotalBalance.ToString("N0")</div>
+                <small class="text-secondary">Outstanding across view</small>
+            </div>
+        </div>
+    </div>
 </div>
 
-<form method="get" class="card card-body mb-4">
-    <div class="row g-2 align-items-end">
-        <div class="col-md-3">
+<form method="get" class="card card-body mb-4 dd-filter-panel">
+    <div class="row g-3 align-items-end">
+        <div class="col-sm-6 col-xl-3">
             <label asp-for="Search" class="form-label">Search vehicle, customer, or agent</label>
             <input asp-for="Search" class="form-control" placeholder="Search..." />
         </div>
-        <div class="col-md-2">
+        <div class="col-sm-6 col-xl-3">
             <label asp-for="AgentFilter" class="form-label">Sales agent</label>
             <select asp-for="AgentFilter" class="form-select">
                 <option value="">All agents</option>
@@ -42,7 +80,7 @@
                 }
             </select>
         </div>
-        <div class="col-md-2">
+        <div class="col-sm-6 col-xl-3">
             <label asp-for="PaymentType" class="form-label">Payment type</label>
             <select asp-for="PaymentType" class="form-select">
                 <option value="All">All</option>
@@ -50,7 +88,7 @@
                 <option value="Installment">Installment</option>
             </select>
         </div>
-        <div class="col-md-2">
+        <div class="col-sm-6 col-xl-3">
             <label asp-for="Status" class="form-label">Status</label>
             <select asp-for="Status" class="form-select">
                 <option value="All">All</option>
@@ -59,34 +97,35 @@
                 <option value="Reserved">Reserved</option>
             </select>
         </div>
-        <div class="col-md-1">
+        <div class="col-sm-6 col-xl-3">
             <label asp-for="From" class="form-label">From</label>
             <input asp-for="From" type="date" class="form-control" />
         </div>
-        <div class="col-md-1">
+        <div class="col-sm-6 col-xl-3">
             <label asp-for="To" class="form-label">To</label>
             <input asp-for="To" type="date" class="form-control" />
         </div>
-        <div class="col-md-1 d-grid">
-            <button class="btn btn-primary" type="submit">Go</button>
+        <div class="col-auto d-flex gap-2">
+            <button class="btn btn-primary" type="submit">Apply filters</button>
+            <a class="btn btn-outline-secondary" asp-page="/Admin/SalesOverview">Clear</a>
         </div>
     </div>
 </form>
 
 <section class="card">
-    <div class="card-header bg-white d-flex justify-content-between">
+    <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
         <h2 class="h5 mb-0">Showroom sales ledger</h2>
         <span class="text-secondary small">@Model.Sales.Count records</span>
     </div>
     <div class="table-responsive">
-        <table class="table table-striped align-middle mb-0">
+        <table class="table align-middle mb-0 dd-record-table">
             <thead>
-                <tr><th>ID</th><th>Date</th><th>Vehicle</th><th>Customer</th><th>Sales agent</th><th>Price</th><th>Payment</th><th>Paid / Balance</th><th>Status</th><th>Payments</th></tr>
+                <tr><th>Sale</th><th>Vehicle / customer</th><th>Sales agent</th><th>Price</th><th>Payment</th><th>Paid / Balance</th><th>Status</th><th>Payments</th></tr>
             </thead>
             <tbody>
                 @if (Model.Sales.Count == 0)
                 {
-                    <tr><td colspan="10" class="text-center text-secondary py-4">No matching sales found.</td></tr>
+                    <tr><td colspan="8" class="text-center text-secondary py-4">No matching sales found.</td></tr>
                 }
                 else
                 {
@@ -95,18 +134,17 @@
                         var payments = Model.PaymentsBySale.GetValueOrDefault(sale.Id) ?? [];
                         var badge = sale.Status switch
                         {
-                            "Completed" => "text-bg-success",
-                            "Reserved" => "text-bg-warning",
-                            _ => "text-bg-primary"
+                            "Completed" => "is-paid",
+                            "Reserved" => "is-upcoming",
+                            _ => "is-info"
                         };
                         <tr>
-                            <td>@sale.Id</td>
-                            <td class="text-nowrap">@sale.DateLabel</td>
+                            <td><strong>#@sale.Id</strong><small class="d-block text-nowrap text-secondary">@sale.DateLabel</small></td>
                             <td>
-                                <div class="fw-medium">@sale.Vehicle</div>
-                                <small class="text-secondary"><code>@sale.ChassisNumber</code></small>
+                                <strong>@sale.Vehicle</strong>
+                                <small class="d-block text-secondary">@sale.CustomerName</small>
+                                <small class="d-block text-secondary">@sale.ChassisNumber</small>
                             </td>
-                            <td>@sale.CustomerName</td>
                             <td>@sale.AgentName</td>
                             <td class="fw-medium">$@sale.FinalPrice.ToString("N2")</td>
                             <td>
@@ -117,36 +155,15 @@
                                 }
                             </td>
                             <td>
-                                <div class="text-success small">Paid: $@sale.PaidAmount.ToString("N2")</div>
-                                <div class="text-secondary small">Bal: $@sale.Balance.ToString("N2")</div>
+                                <strong class="text-nowrap">$@sale.PaidAmount.ToString("N2") paid</strong>
+                                <small class="text-secondary d-block text-nowrap">$@sale.Balance.ToString("N2") balance</small>
                             </td>
-                            <td><span class="badge @badge">@sale.Status</span></td>
+                            <td><span class="dd-status-dot-pill @badge">@sale.Status</span></td>
                             <td>
-                                <details>
-                                    <summary class="small text-primary text-nowrap">@payments.Count payments</summary>
-                                    <div class="small mt-2">
-                                        @if (payments.Count == 0)
-                                        {
-                                            <span class="text-secondary">No payments recorded.</span>
-                                        }
-                                        else
-                                        {
-                                            <ul class="list-unstyled mb-0">
-                                                @foreach (var p in payments)
-                                                {
-                                                    <li class="border-bottom py-1">
-                                                        <strong>@p.Purpose</strong>: $@p.Amount.ToString("N2")
-                                                        <span class="badge @(p.Status == "Paid" ? "text-bg-success" : p.Status == "Overdue" ? "text-bg-danger" : "text-bg-secondary")">@p.Status</span>
-                                                        @if (p.DueDate.HasValue)
-                                                        {
-                                                            <div class="text-secondary">Due @p.DueDate.Value.ToString("dd MMM yyyy")@(p.PaymentDate.HasValue ? $" · Paid {p.PaymentDate.Value:dd MMM yyyy}" : "")</div>
-                                                        }
-                                                    </li>
-                                                }
-                                            </ul>
-                                        }
-                                    </div>
-                                </details>
+                                <a class="btn btn-sm btn-outline-primary text-nowrap" asp-page="/Admin/SalesOverview"
+                                   asp-all-route-data="FilterRoutes()" asp-route-paymentSaleId="@sale.Id" data-keep-scroll>
+                                    Payments (@payments.Count)
+                                </a>
                             </td>
                         </tr>
                     }
@@ -155,3 +172,63 @@
         </table>
     </div>
 </section>
+
+@if (int.TryParse(Request.Query["paymentSaleId"], out var id) && Model.Sales.FirstOrDefault(row => row.Id == id) is { } selected)
+{
+    var payments = Model.PaymentsBySale.GetValueOrDefault(id) ?? [];
+    var percent = selected.FinalPrice <= 0 ? 0 : Math.Clamp(selected.PaidAmount * 100 / selected.FinalPrice, 0, 100);
+    <dialog open class="dd-payments-drawer is-open" aria-labelledby="paymentTitle">
+        <header class="dd-payments-header">
+            <div>
+                <p class="small text-secondary mb-1">Sale #@id · @selected.DateLabel</p>
+                <h2 class="h5 mb-0" id="paymentTitle">@selected.Vehicle · Payments</h2>
+            </div>
+            <a class="dd-modal-close text-secondary text-decoration-none" asp-page="/Admin/SalesOverview" asp-all-route-data="FilterRoutes()" aria-label="Close payments" data-keep-scroll>×</a>
+        </header>
+        <div class="dd-payments-body">
+            <div class="dd-payment-car-card">
+                <div>
+                    <strong>@selected.CustomerName · @selected.PaymentType</strong>
+                    <small class="d-block text-secondary">Sales agent · @selected.AgentName</small>
+                </div>
+            </div>
+            <div class="dd-payment-progress">
+                <div class="d-flex flex-wrap justify-content-between gap-2">
+                    <strong>$@selected.PaidAmount.ToString("N2") paid</strong>
+                    <strong>$@selected.Balance.ToString("N2") remaining</strong>
+                </div>
+                <div class="progress mt-2" role="progressbar" aria-label="Sale amount paid" aria-valuenow="@Math.Round(percent)" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-bar" style="width: @percent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                </div>
+                <div class="small text-secondary mt-2">@Math.Round(percent)% paid</div>
+            </div>
+            <section>
+                <h3 class="h6">Payment history</h3>
+                <div class="dd-payment-history">
+                    @if (payments.Count == 0)
+                    {
+                        <p class="small text-secondary mb-0 p-3">No payments recorded.</p>
+                    }
+                    @foreach (var payment in payments)
+                    {
+                        var state = payment.Status == "Paid" ? "is-paid" : payment.Status == "Overdue" ? "is-overdue" : "is-upcoming";
+                        <div class="dd-payment-history-row">
+                            <div>
+                                <strong>@payment.Purpose · $@payment.Amount.ToString("N2")</strong>
+                                @if (payment.DueDate.HasValue)
+                                {
+                                    <small class="d-block text-secondary">Due @payment.DueDate.Value.ToString("dd MMM yyyy")</small>
+                                }
+                                @if (payment.PaymentDate.HasValue)
+                                {
+                                    <small class="d-block text-secondary">Paid @payment.PaymentDate.Value.ToString("dd MMM yyyy")</small>
+                                }
+                            </div>
+                            <span class="dd-payment-state @state">@payment.Status</span>
+                        </div>
+                    }
+                </div>
+            </section>
+        </div>
+    </dialog>
+}

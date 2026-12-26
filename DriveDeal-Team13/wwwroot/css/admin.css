@@ -1,0 +1,64 @@
+/* The admin workspace has more destinations and wider, interactive tables. */
+.dd-owner-shell .dd-owner-nav {
+    min-height: 0;
+    scrollbar-width: thin;
+    scrollbar-color: #495970 transparent;
+}
+.dd-owner-shell .sidebar-user > span:last-child,
+.dd-owner-shell .navbar > div { min-width: 0; }
+.dd-owner-shell .navbar { flex-wrap: nowrap; gap: .5rem; }
+.dd-owner-shell .dd-user-button strong { max-width: 26vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-owner-shell .dd-kpi-icon svg { width: 20px; height: 20px; }
+.dd-owner-shell .dd-record-icon-button svg { width: 16px; height: 16px; }
+.dd-owner-shell .dd-card-link svg { width: 14px; height: 14px; }
+.dd-owner-shell .dd-kpi-card:not(:has(.dd-kpi-icon)) { min-height: auto; }
+.dd-owner-shell .dd-kpi-value { overflow-wrap: anywhere; }
+.dd-owner-shell .table-responsive { border-radius: 0 0 1rem 1rem; }
+.dd-owner-shell .dd-owner-record-list .table-responsive { overflow-x: auto; }
+.dd-owner-shell .dd-record-table tr:last-child td { border-bottom: 0; }
+.dd-owner-shell .dd-record-table .form-select { min-width: 10rem; }
+.dd-owner-shell .dd-record-table .admin-message { min-width: 14rem; max-width: 24rem; overflow-wrap: anywhere; }
+.dd-owner-shell .dd-record-table .dd-status-active:hover { background: #d6f2e2; }
+.dd-owner-shell .dd-record-table .dd-status-suspended:hover { background: #e2e8f0; }
+.dd-owner-shell a.btn-outline-primary:hover,
+.dd-owner-shell a.btn-outline-secondary:hover { color: #fff; }
+
+.dd-owner-shell dialog.dd-record-modal-panel {
+    position: fixed;
+    inset: 0;
+    max-width: calc(100% - 2rem);
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    padding: 0;
+}
+.dd-owner-shell dialog.dd-payments-drawer {
+    inset: 0 0 0 auto;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.dd-owner-shell dialog::backdrop { background: rgba(15, 23, 42, .58); }
+body:has(.dd-owner-shell dialog[open]) { overflow: hidden; }
+
+@media (max-height: 850px) {
+    .dd-owner-shell .sidebar .dd-owner-nav .nav-link { min-height: 2.45rem; padding-block: .4rem; }
+    .dd-owner-shell .sidebar .dd-owner-logo,
+    .dd-owner-shell .sidebar .sidebar-user { margin-bottom: 1rem !important; }
+    .dd-owner-shell .sidebar .dd-sidebar-bottom { padding-top: .5rem !important; }
+}
+@media (max-width: 575.98px) {
+    .dd-owner-shell .dd-kpi-card .card-body { padding: .75rem; }
+    .dd-owner-shell .dd-kpi-value { font-size: clamp(1.15rem, 5.6vw, 1.4rem); }
+    .dd-owner-shell .dd-menu-toggle { padding-inline: .55rem; }
+    .dd-owner-shell .navbar-text { font-size: .88rem; }
+    .dd-owner-shell .dd-doughnut-layout { height: auto; flex-direction: column; }
+    .dd-owner-shell .dd-doughnut-visual { flex: none; width: 100%; height: 180px; }
+    .dd-owner-shell .dd-doughnut-legend { width: 100%; }
+}
+
+@media (max-width: 375px) {
+    .dd-owner-shell .dd-breadcrumb-brand { display: none; }
+}
