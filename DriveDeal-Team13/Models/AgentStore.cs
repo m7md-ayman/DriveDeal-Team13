@@ -6,7 +6,7 @@ namespace DriveDeal_Team13.Models;
 
 public sealed record AgentInquiry(int Id, string Sender, string Message, string? Reply, DateTime Date, string Status, string Car);
 public sealed record AgentDrive(int Id, string Customer, string Car, DateTime Date, TimeSpan Time, string Status);
-public sealed record AgentSale(int Id, DateTime Date, string Customer, string Car, decimal Price, string PaymentType, string Status, decimal Paid)
+public sealed record AgentSale(int Id, DateTime Date, string Customer, string Car, decimal Price, string PaymentType, string Status, decimal Paid, DateTime? ReservationExpiry = null)
 {
     public decimal Balance => Math.Max(0, Price - Paid);
 }
@@ -101,7 +101,8 @@ public sealed class AgentStore
         const string sql = """
             SELECT s.Sale_ID, s.Sale_Date, CONCAT(u.First_Name,' ',u.Last_Name) AS Customer,
                    CONCAT(c.Manufacturing_Year,' ',m.Model_Name) AS Car, s.Final_Price,s.Payment_Type,s.Status,
-                   COALESCE((SELECT SUM(p.Amount) FROM dbo.Payment p WHERE p.Sale_ID=s.Sale_ID AND p.Status='Paid'),0) AS Paid
+                   COALESCE((SELECT SUM(p.Amount) FROM dbo.Payment p WHERE p.Sale_ID=s.Sale_ID AND p.Status='Paid'),0) AS Paid,
+                   s.Reservation_Expiry
             FROM dbo.Sale s
             JOIN dbo.Users u ON u.User_ID=s.Customer_ID
             JOIN dbo.Car c ON c.Car_ID=s.Car_ID
@@ -116,7 +117,7 @@ public sealed class AgentStore
         using var reader = command.ExecuteReader();
         while (reader.Read())
         {
-            rows.Add(new AgentSale(reader.GetInt32(0), reader.GetDateTime(1), reader.GetString(2), reader.GetString(3), reader.GetDecimal(4), reader.GetString(5), reader.GetString(6), reader.GetDecimal(7)));
+            rows.Add(new AgentSale(reader.GetInt32(0), reader.GetDateTime(1), reader.GetString(2), reader.GetString(3), reader.GetDecimal(4), reader.GetString(5), reader.GetString(6), reader.GetDecimal(7), reader.IsDBNull(8) ? null : reader.GetDateTime(8)));
         }
         return rows;
     }

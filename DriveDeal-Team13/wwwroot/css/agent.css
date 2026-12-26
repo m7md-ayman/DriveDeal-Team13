@@ -1,0 +1,19 @@
+/* Agent-only additions to the shared Owner theme. */
+.dd-agent-shell .agent-nav { min-height: 0; overflow-y: auto; }
+.dd-agent-shell .sidebar-user > span:last-child { min-width: 0; }
+.dd-agent-shell .agent-filter { padding: 1rem; }
+.dd-agent-shell .form-label { color: #475569; font-weight: 600; }
+.dd-agent-shell .form-control, .dd-agent-shell .form-select { border-color: #dbe2ea; border-radius: .65rem; }
+.dd-agent-shell .card-header { font-weight: 600; }
+.dd-agent-shell .table-responsive { border-radius: 0 0 1rem 1rem; }
+.dd-agent-shell .table { font-size: .88rem; }
+.dd-agent-shell .agent-reply { background: #f1f5f9; color: #334155; }
+.dd-agent-shell .agent-status { padding: .4rem .65rem; border-radius: 999px; background: #f1f5f9; color: #475569; }
+.dd-agent-shell .agent-status[data-status="Completed"],
+.dd-agent-shell .agent-status[data-status="Replied"],
+.dd-agent-shell .agent-status[data-status="Confirmed"] { background: #e8f7ef; color: #147344; }
+.dd-agent-shell .agent-status[data-status="Assigned"],
+.dd-agent-shell .agent-status[data-status="Active"] { background: #e8edff; color: #1939bf; }
+.dd-agent-shell .agent-status[data-status="Pending"],
+.dd-agent-shell .agent-status[data-status="Reserved"] { background: #fff3d8; color: #92400e; }
+.dd-agent-shell .agent-status[data-status="Declined"] { background: #fee2e2; color: #b91c1c; }

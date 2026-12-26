@@ -3,42 +3,48 @@
 @{
     ViewData["Title"] = "Sales Agent Dashboard";
 }
-<h1 class="h2">Sales Agent Dashboard</h1>
-<p class="text-secondary mb-4">Your sales performance and pending tasks.</p>
+<div class="dd-page-heading">
+    <h1 class="h2">Sales Agent Dashboard</h1>
+    <p class="text-secondary mb-0">Your sales performance and pending tasks.</p>
+</div>
 @if (Model.DatabaseError != null)
 {
     <div class="alert alert-danger">@Model.DatabaseError</div>
 }
 <div class="row g-3 mb-4">
-    <div class="col-md-3">
-        <div class="card h-100">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card h-100 dd-kpi-card">
             <div class="card-body">
-                <div class="small text-secondary">Number of sales</div>
-                <div class="fs-3 fw-semibold">@Model.SalesCount</div>
+                <span class="dd-kpi-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5m0 14h17M8 15v-3m5 3V8m5 7V5"/></svg></span>
+                <div class="small text-secondary mt-2">Number of sales</div>
+                <div class="dd-kpi-value">@Model.SalesCount</div>
             </div>
         </div>
     </div>
-    <div class="col-md-3">
-        <div class="card h-100">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card h-100 dd-kpi-card">
             <div class="card-body">
-                <div class="small text-secondary">Total sales value</div>
-                <div class="fs-3 fw-semibold">$@Model.SalesValue.ToString("N0")</div>
+                <span class="dd-kpi-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 8V5H5a2 2 0 0 0 0 4h15v11H5a2 2 0 0 1-2-2V7m17 5h-5v5h5"/></svg></span>
+                <div class="small text-secondary mt-2">Total sales value</div>
+                <div class="dd-kpi-value">$@Model.SalesValue.ToString("N0")</div>
             </div>
         </div>
     </div>
-    <div class="col-md-3">
-        <div class="card h-100">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card h-100 dd-kpi-card">
             <div class="card-body">
-                <div class="small text-secondary">Estimated commission</div>
-                <div class="fs-3 fw-semibold">$@Model.Commission.ToString("N0")</div>
+                <span class="dd-kpi-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 19V5m0 14h17M7 14l5-5 4 4 5-7"/></svg></span>
+                <div class="small text-secondary mt-2">Estimated commission</div>
+                <div class="dd-kpi-value">$@Model.Commission.ToString("N0")</div>
             </div>
         </div>
     </div>
-    <div class="col-md-3">
-        <div class="card h-100">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card h-100 dd-kpi-card">
             <div class="card-body">
-                <div class="small text-secondary">Pending tasks</div>
-                <div class="fs-3 fw-semibold">@Model.PendingTasks</div>
+                <span class="dd-kpi-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+                <div class="small text-secondary mt-2">Pending tasks</div>
+                <div class="dd-kpi-value">@Model.PendingTasks</div>
             </div>
         </div>
     </div>
@@ -46,7 +52,7 @@
 <div class="row g-3 mb-4">
     <div class="col-lg-6">
         <div class="card h-100">
-            <div class="card-header bg-white">Sales value per month</div>
+            <div class="card-header bg-white"><h2 class="h5 mb-0">Sales value per month</h2></div>
             <div class="card-body chart-frame">
                 <canvas id="monthlySales">
                 </canvas>
@@ -55,7 +61,7 @@
     </div>
     <div class="col-lg-6">
         <div class="card h-100">
-            <div class="card-header bg-white">Sales by payment type</div>
+            <div class="card-header bg-white"><h2 class="h5 mb-0">Sales by payment type</h2></div>
             <div class="card-body chart-frame">
                 <canvas id="paymentTypes">
                 </canvas>
@@ -64,7 +70,7 @@
     </div>
     <div class="col-lg-6">
         <div class="card h-100">
-            <div class="card-header bg-white">Commission earned per month</div>
+            <div class="card-header bg-white"><h2 class="h5 mb-0">Commission earned per month</h2></div>
             <div class="card-body chart-frame">
                 <canvas id="commissionChart">
                 </canvas>
@@ -73,7 +79,7 @@
     </div>
     <div class="col-lg-6">
         <div class="card h-100">
-            <div class="card-header bg-white">Inquiries handled vs pending</div>
+            <div class="card-header bg-white"><h2 class="h5 mb-0">Inquiries handled vs pending</h2></div>
             <div class="card-body chart-frame">
                 <canvas id="inquiryChart">
                 </canvas>
@@ -140,7 +146,7 @@
                                 <td>@d.Time.ToString(@"hh\:mm")</td>
                                 <td>@d.Customer</td>
                                 <td>@d.Car</td>
-                                <td>@d.Status</td>
+                                <td><span class="badge agent-status" data-status="@d.Status">@d.Status</span></td>
                             </tr>
                         }
                         @if (Model.TodayDrives.Count == 0)
@@ -161,14 +167,26 @@
     <script>
         // Chart.js is the only JavaScript used in the Agent section.
         const d = JSON.parse(document.getElementById('agentData').textContent);
-        function draw(id, type, labels, values, label) {
-            new Chart(document.getElementById(id), { type: type,
-                data: { labels: labels, datasets: [{ label: label, data: values, backgroundColor: '#536b85', borderColor: '#536b85', borderWidth: 2 }] },
-                options: { responsive: true, maintainAspectRatio: false } });
+        if (typeof Chart !== 'undefined' && Array.isArray(d.labels)) {
+            Chart.defaults.font.family = 'Segoe UI, Arial, sans-serif';
+            Chart.defaults.color = '#475569';
+            function draw(id, type, labels, values, label, colors) {
+                new Chart(document.getElementById(id), {
+                    type: type,
+                    data: { labels: labels, datasets: [{
+                        label: label, data: values, backgroundColor: colors,
+                        borderColor: type === 'line' ? '#2563EB' : '#ffffff',
+                        borderWidth: 2, borderRadius: 4, tension: .3, fill: type === 'line'
+                    }] },
+                    options: { responsive: true, maintainAspectRatio: false,
+                        plugins: { legend: { display: type === 'doughnut', position: 'bottom' } }
+                    }
+                });
+            }
+            draw('monthlySales', 'line', d.labels, d.sales, 'Sales ($)', 'rgba(37,99,235,.12)');
+            draw('paymentTypes', 'doughnut', ['Cash', 'Installment'], [d.cash, d.installment], 'Sales', ['#2563EB', '#059669']);
+            draw('commissionChart', 'bar', d.labels, d.commissions, 'Commission ($)', '#2563EB');
+            draw('inquiryChart', 'bar', ['Replied', 'Pending'], [d.replied, d.pending], 'Inquiries', ['#059669', '#D97706']);
         }
-        draw('monthlySales', 'line', d.labels, d.sales, 'Sales ($)');
-        draw('paymentTypes', 'doughnut', ['Cash', 'Installment'], [d.cash, d.installment], 'Sales');
-        draw('commissionChart', 'bar', d.labels, d.commissions, 'Commission ($)');
-        draw('inquiryChart', 'bar', ['Replied', 'Pending'], [d.replied, d.pending], 'Inquiries');
     </script>
 }

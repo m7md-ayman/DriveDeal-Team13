@@ -10,18 +10,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>@ViewData["Title"] · DriveDeal</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="icon" type="image/png" href="~/images/favicon.png" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/owner-auth.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/agent.css" asp-append-version="true" />
 </head>
 <body>
-    <div class="app-shell">
-        <aside class="sidebar bg-dark text-light p-3 p-lg-4">
-            <a class="navbar-brand text-light fw-semibold mb-3" asp-page="/Agent/Dashboard">DriveDeal <span class="d-block small text-secondary fw-normal">SHOWROOM OFFICE</span></a>
-            <div class="sidebar-user border-top border-bottom border-secondary py-3 mb-3">
-                <span class="avatar bg-secondary text-white">@initials</span>
-                <span><strong class="d-block">@name</strong><small class="text-secondary">Sales Agent</small></span>
+    <div class="app-shell dd-owner-shell dd-agent-shell">
+        <input class="dd-nav-toggle" type="checkbox" id="agentNavToggle" aria-label="Toggle navigation menu" />
+        <aside class="sidebar bg-dark text-light p-3 p-lg-4" aria-label="Agent workspace navigation">
+            <a class="dd-owner-logo mb-4" asp-page="/Agent/Dashboard">
+                <span class="dd-logo-mark" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg></span>
+                <strong>Drive<em>Deal</em></strong>
+            </a>
+            <div class="sidebar-user border-top border-bottom border-secondary py-3 mb-4">
+                <span class="dd-avatar">@initials</span>
+                <span class="min-w-0"><strong class="d-block text-truncate">@name</strong><small class="text-secondary">Sales Agent</small></span>
             </div>
             <span class="small text-uppercase text-secondary fw-semibold mb-2">Agent workspace</span>
-            <nav class="owner-nav nav flex-column" aria-label="Sales agent pages">
+            <nav class="dd-owner-nav agent-nav nav flex-column gap-1" aria-label="Sales agent pages">
                 <a class="nav-link @(path.EndsWith("dashboard") ? "active" : "")" asp-page="/Agent/Dashboard">Dashboard</a>
                 <a class="nav-link @(path.EndsWith("inquiries") ? "active" : "")" asp-page="/Agent/Inquiries">Assigned Inquiries</a>
                 <a class="nav-link @(path.EndsWith("testdrives") ? "active" : "")" asp-page="/Agent/TestDrives">Test Drive Requests</a>
@@ -30,14 +37,30 @@
                 <a class="nav-link @(path.EndsWith("sales") ? "active" : "")" asp-page="/Agent/Sales">My Sales</a>
                 <a class="nav-link @(path.EndsWith("profile") ? "active" : "")" asp-page="/Agent/Profile">Profile</a>
             </nav>
-            <div class="sidebar-bottom mt-auto pt-3">
+            <div class="dd-sidebar-bottom mt-auto pt-3">
                 <a asp-page="/Logout" class="nav-link text-light px-0">Log out</a>
             </div>
         </aside>
-        <div class="main-column min-vh-100">
-            <header class="navbar bg-white border-bottom px-3 px-lg-4"><span class="text-dark fw-medium">DriveDeal / @ViewData["Title"]</span><span class="badge text-bg-light border">SQL Server · Test</span></header>
-            <main class="container-fluid p-3 p-lg-4">@RenderBody()</main>
-            <footer class="border-top bg-white text-secondary small px-3 py-3">DriveDeal · Sales agent workspace</footer>
+        <label class="dd-sidebar-backdrop" for="agentNavToggle" aria-label="Close navigation menu"></label>
+        <div class="main-column min-vh-100 d-flex flex-column">
+            <header class="navbar bg-white border-bottom px-3 px-lg-4 justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <label for="agentNavToggle" class="btn btn-outline-secondary d-lg-none" aria-label="Open navigation menu">☰</label>
+                    <span class="navbar-text fw-semibold">DriveDeal <span class="text-secondary mx-1">/</span> @ViewData["Title"]</span>
+                </div>
+                <details class="dd-user-dropdown position-relative">
+                    <summary class="dd-user-button">
+                        <span class="dd-avatar">@initials</span>
+                        <span class="d-none d-sm-block"><strong class="d-block small">@name</strong><small class="text-secondary">Sales Agent</small></span>
+                        <span aria-hidden="true">⌄</span>
+                    </summary>
+                    <div class="dd-user-menu">
+                        <a asp-page="/Agent/Profile">Profile settings</a>
+                        <a asp-page="/Logout">Log out</a>
+                    </div>
+                </details>
+            </header>
+            <main class="container-fluid dd-owner-content" role="main">@RenderBody()</main>
         </div>
     </div>
     @await RenderSectionAsync("Scripts", required: false)

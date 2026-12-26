@@ -3,8 +3,10 @@
 @{
     ViewData["Title"] = "Profile";
 }
-<h1 class="h2">Profile</h1>
-<p class="text-secondary">Update contact information and password.</p>
+<div class="dd-page-heading">
+    <h1 class="h2">Profile</h1>
+    <p class="text-secondary mb-0">Update contact information and password.</p>
+</div>
 @if (TempData["Notice"] is string notice)
 {
     <div class="alert alert-success">@notice</div>
@@ -18,7 +20,7 @@
 <div class="row g-3">
     <div class="col-lg-7">
         <div class="card h-100">
-            <div class="card-header bg-white">Contact information</div>
+            <div class="card-header bg-white"><h2 class="h5 mb-0">Contact information</h2></div>
             <div class="card-body">
                 <form method="post" asp-page-handler="Save">
                     <div class="row g-3 mb-3">
@@ -46,7 +48,7 @@
     </div>
     <div class="col-lg-5">
         <div class="card h-100">
-            <div class="card-header bg-white">Change password</div>
+            <div class="card-header bg-white"><h2 class="h5 mb-0">Change password</h2></div>
             <div class="card-body">
                 <form method="post" asp-page-handler="Password">
                     <div class="mb-3">

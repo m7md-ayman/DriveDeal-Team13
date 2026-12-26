@@ -3,8 +3,10 @@
 @{
     ViewData["Title"] = "Assigned Inquiries";
 }
-<h1 class="h2">Assigned Inquiries</h1>
-<p class="text-secondary">Read assigned questions and send replies.</p>
+<div class="dd-page-heading">
+    <h1 class="h2">Assigned Inquiries</h1>
+    <p class="text-secondary mb-0">Read assigned questions and send replies.</p>
+</div>
 @if (TempData["Notice"] is string message)
 {
     <div class="alert alert-success">@message</div>
@@ -19,7 +21,7 @@
 }
 <div asp-validation-summary="All" class="text-danger">
 </div>
-<form method="get" class="d-flex gap-2 align-items-end mb-3">
+<form method="get" class="card agent-filter d-flex flex-row flex-wrap gap-2 align-items-end mb-3">
     <div>
         <label class="form-label">Status</label>
         <select asp-for="Filter" class="form-select">
@@ -38,7 +40,7 @@
                 <div class="card-body">
                     <div class="d-flex justify-content-between">
                         <h2 class="h5">@item.Sender</h2>
-                        <span class="badge text-bg-light border">@item.Status</span>
+                        <span class="badge agent-status" data-status="@item.Status">@item.Status</span>
                     </div>
                     <p class="small text-secondary">@item.Car · @item.Date.ToString("dd MMM yyyy")</p>
                     <p class="mb-3">@item.Message</p>
@@ -54,7 +56,7 @@
                     }
                     else
                     {
-                        <div class="border rounded p-3 bg-light">
+                        <div class="agent-reply rounded p-3">
                             <strong>Your reply:</strong>
                             <p class="mb-0">@item.Reply</p>
                         </div>

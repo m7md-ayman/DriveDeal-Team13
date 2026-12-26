@@ -3,8 +3,10 @@
 @{
     ViewData["Title"] = "Test Drive Requests";
 }
-<h1 class="h2">Test Drive Requests</h1>
-<p class="text-secondary">Check bookings and confirm or decline requests.</p>
+<div class="dd-page-heading">
+    <h1 class="h2">Test Drive Requests</h1>
+    <p class="text-secondary mb-0">Check bookings and confirm or decline requests.</p>
+</div>
 @if (TempData["Notice"] is string notice)
 {
     <div class="alert alert-success">@notice</div>
@@ -17,7 +19,7 @@
 {
     <div class="alert alert-danger">@Model.DatabaseError</div>
 }
-<form method="get" class="d-flex align-items-end gap-2 mb-3">
+<form method="get" class="card agent-filter d-flex flex-row flex-wrap align-items-end gap-2 mb-3">
     <div>
         <label class="form-label">Status</label>
         <select asp-for="Filter" class="form-select">
@@ -50,7 +52,7 @@
                         <td>@drive.Car</td>
                         <td>@drive.Date.ToString("dd MMM yyyy") · @drive.Time.ToString(@"hh\:mm")</td>
                         <td>
-                            <span class="badge text-bg-light border">@drive.Status</span>
+                            <span class="badge agent-status" data-status="@drive.Status">@drive.Status</span>
                         </td>
                         <td>
                             @if (drive.Status == "Pending")

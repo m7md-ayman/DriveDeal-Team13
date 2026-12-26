@@ -3,8 +3,10 @@
 @{
     ViewData["Title"] = "Record Payment";
 }
-<h1 class="h2">Record Payment</h1>
-<p class="text-secondary">Record a payment or mark a scheduled installment as paid.</p>
+<div class="dd-page-heading">
+    <h1 class="h2">Record Payment</h1>
+    <p class="text-secondary mb-0">Record a payment or mark a scheduled installment as paid.</p>
+</div>
 @if (Model.DatabaseError != null)
 {
     <div class="alert alert-danger">@Model.DatabaseError</div>
@@ -12,6 +14,7 @@
 <div class="row g-3">
     <div class="col-lg-8">
         <div class="card">
+            <div class="card-header bg-white"><h2 class="h5 mb-0">Payment information</h2></div>
             <div class="card-body">
                 <form method="post" asp-page-handler="Save">
                     <div asp-validation-summary="All" class="text-danger mb-3">
@@ -67,7 +70,7 @@
     </div>
     <div class="col-lg-4">
         <div class="card">
-            <div class="card-header bg-white">Balance preview</div>
+            <div class="card-header bg-white"><h2 class="h5 mb-0">Balance preview</h2></div>
             <div class="card-body">
                 @if (Model.PreviewReady && Model.SelectedSale != null)
                 {
