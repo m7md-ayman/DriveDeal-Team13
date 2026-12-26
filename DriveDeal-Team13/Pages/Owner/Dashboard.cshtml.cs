@@ -1,3 +1,4 @@
+using System.Text.Json;
 using DriveDeal_Team13.Models;
 
 namespace DriveDeal_Team13.Pages.Owner;
@@ -6,13 +7,17 @@ public sealed class DashboardModel : OwnerPageModel
 {
     private readonly DatabaseStore store;
 
-    public DashboardModel(DatabaseStore databaseStore)
+    public DashboardModel(DatabaseStore databaseStore, IConfiguration configuration) : base(configuration)
     {
         store = databaseStore;
     }
 
     public string ChartData { get; private set; } = "{}";
+    public string BottomChartData { get; private set; } = "{}";
     public IReadOnlyList<SaleRow> RecentSales { get; private set; } = new List<SaleRow>();
+    public List<OwnerPaymentSale> PaymentDrawerSales { get; private set; } = new List<OwnerPaymentSale>();
+    public decimal Collected { get; private set; }
+    public decimal CollectionRate { get; private set; }
     public int StaffCount { get; private set; }
     public decimal Revenue { get; private set; }
     public int CarsSold { get; private set; }
@@ -30,6 +35,9 @@ public sealed class DashboardModel : OwnerPageModel
         {
             DashboardData data = store.GetDashboard();
             ChartData = data.ChartData;
+            Collected = data.Collected;
+            CollectionRate = data.CollectionRate;
+            BottomChartData = data.BottomChartData;
             RecentSales = data.RecentSales;
             StaffCount = data.StaffCount;
             Revenue = data.Revenue;
@@ -41,6 +49,9 @@ public sealed class DashboardModel : OwnerPageModel
             ExpiringReservations = data.ExpiringReservations;
             InventoryCount = data.InventoryCount;
             Inventory = data.Inventory;
+            List<int> saleIds = new List<int>();
+            foreach (SaleRow sale in RecentSales) saleIds.Add(sale.Id);
+            PaymentDrawerSales = LoadPaymentDrawerData(saleIds);
         }
         catch
         {

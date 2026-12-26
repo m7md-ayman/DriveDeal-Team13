@@ -6,7 +6,7 @@ using Microsoft.Data.SqlClient;
 
 namespace DriveDeal_Team13.Models;
 
-public sealed record SaleRow(DateTime DateValue, string Car, string Customer, string Agent, decimal Price, string PaymentType, decimal Balance, string Status)
+public sealed record SaleRow(DateTime DateValue, string Car, string Customer, string Agent, decimal Price, string PaymentType, decimal Balance, string Status, int Id = 0, int CarId = 0)
 {
     public string Date
     {
@@ -24,7 +24,8 @@ public sealed record AccountRecord(int UserId, string Username, string FirstName
 }
 public sealed record DashboardData(decimal Revenue, int CarsSold, int Reservations, decimal Outstanding, int StaffCount,
     string ChartData, IReadOnlyList<SaleRow> RecentSales, int SuspendedStaff, int OverduePayments, int ExpiringReservations,
-    int InventoryCount, IReadOnlyDictionary<string, int> Inventory);
+    int InventoryCount, IReadOnlyDictionary<string, int> Inventory, decimal Collected, decimal CollectionRate,
+    string BottomChartData);
 public sealed record SalesReportData(IReadOnlyList<SaleRow> Sales, decimal Total, int InstallmentSales,
     decimal CollectedThisMonth, string ChartData, IReadOnlyList<AgentOption> Agents);
 public sealed record LoginSummary(int CarsSold, decimal Revenue);
@@ -246,6 +247,7 @@ public sealed class DatabaseStore
         var agentValues = new List<decimal>();
         decimal total;
         decimal due;
+        decimal collectedTotal;
         int sold;
         int reservations;
         int staff;
@@ -260,6 +262,7 @@ public sealed class DatabaseStore
         sold = GetInt(connection, "SELECT COUNT(*) FROM dbo.Sale WHERE Status='Completed';");
         reservations = GetInt(connection, "SELECT COUNT(*) FROM dbo.Sale WHERE Status='Reserved';");
         due = GetDecimal(connection, "SELECT COALESCE(SUM(Amount),0) FROM dbo.Payment WHERE Status IN ('Upcoming','Overdue');");
+        collectedTotal = GetDecimal(connection, "SELECT COALESCE(SUM(Amount),0) FROM dbo.Payment WHERE Status='Paid';");
         overdue = GetInt(connection, "SELECT COUNT(*) FROM dbo.Payment WHERE Status='Overdue';");
         inventoryCount = GetInt(connection, "SELECT COUNT(*) FROM dbo.Car;");
 
@@ -290,7 +293,7 @@ public sealed class DatabaseStore
 
         Dictionary<int, string> users = GetUserNames(connection);
         Dictionary<int, string> models = GetModelNames(connection);
-        const string recentSql = "SELECT TOP (3) s.Sale_Date,s.Customer_ID,s.Agent_ID,c.Manufacturing_Year,c.Model_ID,s.Final_Price,s.Payment_Type,s.Status FROM dbo.Sale s JOIN dbo.Car c ON c.Car_ID=s.Car_ID ORDER BY s.Sale_Date DESC,s.Sale_ID DESC;";
+        const string recentSql = "SELECT TOP (5) s.Sale_ID,s.Car_ID,s.Sale_Date,s.Customer_ID,s.Agent_ID,c.Manufacturing_Year,c.Model_ID,s.Final_Price,s.Payment_Type,s.Status FROM dbo.Sale s JOIN dbo.Car c ON c.Car_ID=s.Car_ID ORDER BY s.Sale_Date DESC,s.Sale_ID DESC;";
         using (var command = new SqlCommand(recentSql, connection))
         {
             using var reader = command.ExecuteReader();
@@ -300,22 +303,22 @@ public sealed class DatabaseStore
                 string agent = "";
                 string model = "";
                 string? customerName;
-                if (users.TryGetValue(reader.GetInt32(1), out customerName) && customerName != null)
+                if (users.TryGetValue(reader.GetInt32(3), out customerName) && customerName != null)
                 {
                     customer = customerName;
                 }
                 string? agentName;
-                if (users.TryGetValue(reader.GetInt32(2), out agentName) && agentName != null)
+                if (users.TryGetValue(reader.GetInt32(4), out agentName) && agentName != null)
                 {
                     agent = agentName;
                 }
                 string? modelName;
-                if (models.TryGetValue(reader.GetInt32(4), out modelName) && modelName != null)
+                if (models.TryGetValue(reader.GetInt32(6), out modelName) && modelName != null)
                 {
                     model = modelName;
                 }
-                string car = (reader.GetInt32(3) + " " + model).Trim();
-                recent.Add(new SaleRow(reader.GetDateTime(0), car, customer, agent, reader.GetDecimal(5), reader.GetString(6), 0, reader.GetString(7)));
+                string car = (reader.GetInt32(5) + " " + model).Trim();
+                recent.Add(new SaleRow(reader.GetDateTime(2), car, customer, agent, reader.GetDecimal(7), reader.GetString(8), 0, reader.GetString(9), reader.GetInt32(0), reader.GetInt32(1)));
             }
         }
 
@@ -416,6 +419,27 @@ public sealed class DatabaseStore
         inventory.TryGetValue("Reserved", out reservedCars);
         inventory.TryGetValue("Sold", out soldCars);
 
+        int cashSales = 0;
+        int installmentSales = 0;
+        const string saleTypesSql = "SELECT Payment_Type,COUNT(*) FROM dbo.Sale WHERE Status='Completed' GROUP BY Payment_Type;";
+        using (var command = new SqlCommand(saleTypesSql, connection))
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                string paymentType = reader.IsDBNull(0) ? "" : reader.GetString(0);
+                int saleCount = reader.GetInt32(1);
+                if (paymentType == "Cash")
+                {
+                    cashSales = saleCount;
+                }
+                else if (paymentType == "Installment")
+                {
+                    installmentSales = saleCount;
+                }
+            }
+        }
+
         var chart = new
         {
             months = monthLabels,
@@ -424,11 +448,18 @@ public sealed class DatabaseStore
             agentRevenue = agentValues,
             inventory = new[] { availableCars, reservedCars, soldCars },
             paymentsCollected = collectedValues,
-            paymentsOutstanding = outstandingValues
+            paymentsOutstanding = outstandingValues,
+            cashSales = cashSales,
+            installmentSales = installmentSales
         };
         string chartData = System.Text.Json.JsonSerializer.Serialize(chart);
-        return new DashboardData(total, sold, reservations, due, staff, chartData, recent, suspended, overdue, expiring, inventoryCount, inventory);
+        decimal bottomTotal = collectedTotal + due;
+        decimal collectionRate = bottomTotal > 0 ? collectedTotal * 100 / bottomTotal : 0;
+        string bottomChartData = System.Text.Json.JsonSerializer.Serialize(new { collected = collectedTotal, outstanding = due });
+        return new DashboardData(total, sold, reservations, due, staff, chartData, recent, suspended, overdue, expiring, inventoryCount, inventory,
+            collectedTotal, collectionRate, bottomChartData);
     }
+
     private sealed class ReportSale
     {
         public int Id;
@@ -440,7 +471,7 @@ public sealed class DatabaseStore
         public string PaymentType = "";
         public string Status = "";
     }
-    public SalesReportData GetSalesReport(string period, int? agentId, string paymentType)
+    public SalesReportData GetSalesReport(string period, int? agentId, string? paymentType, string? saleStatus = "")
     {
         DateTime? dateFrom = null;
         if (period == "Last 30 days")
@@ -456,12 +487,10 @@ public sealed class DatabaseStore
             dateFrom = new DateTime(DateTime.Today.Year, 1, 1);
         }
 
-        const string salesSql = "SELECT Sale_ID,Sale_Date,Customer_ID,Agent_ID,Car_ID,Final_Price,Payment_Type,Status FROM dbo.Sale WHERE (@DateFrom IS NULL OR Sale_Date>=@DateFrom) AND (@AgentId IS NULL OR Agent_ID=@AgentId) AND (@PaymentType='' OR Payment_Type=@PaymentType) ORDER BY Sale_Date DESC,Sale_ID DESC;";
-        string selectedPaymentType = paymentType;
-        if (paymentType == "All payment types")
-        {
-            selectedPaymentType = "";
-        }
+        const string salesSql = "SELECT Sale_ID,Sale_Date,Customer_ID,Agent_ID,Car_ID,Final_Price,Payment_Type,Status FROM dbo.Sale WHERE (@DateFrom IS NULL OR Sale_Date>=@DateFrom) AND (@AgentId IS NULL OR Agent_ID=@AgentId) AND (@PaymentType IS NULL OR Payment_Type=@PaymentType) AND (@SaleStatus IS NULL OR Status=@SaleStatus) ORDER BY Sale_Date DESC,Sale_ID DESC;";
+        string? selectedPaymentType = paymentType;
+        if (string.IsNullOrWhiteSpace(selectedPaymentType) || selectedPaymentType == "All payment types") selectedPaymentType = null;
+        if (string.IsNullOrWhiteSpace(saleStatus)) saleStatus = null;
 
         DateTime firstDayOfThisMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
         DateTime start = firstDayOfThisMonth.AddMonths(-5);
@@ -488,7 +517,7 @@ public sealed class DatabaseStore
         connection.Open();
         using (var command = new SqlCommand(salesSql, connection))
         {
-            AddSalesReportFilters(command, dateFrom, agentId, selectedPaymentType);
+            AddSalesReportFilters(command, dateFrom, agentId, selectedPaymentType, saleStatus);
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
@@ -521,22 +550,18 @@ public sealed class DatabaseStore
             }
         }
 
-        Dictionary<int, decimal> openBalances = new Dictionary<int, decimal>();
+        Dictionary<int, decimal> paidAmounts = new Dictionary<int, decimal>();
         const string paymentRowsSql = "SELECT Sale_ID,Amount,Status FROM dbo.Payment;";
         using (var paymentCommand = new SqlCommand(paymentRowsSql, connection))
         {
             using var paymentReader = paymentCommand.ExecuteReader();
             while (paymentReader.Read())
             {
-                if (paymentReader.GetString(2) == "Paid")
-                {
-                    continue;
-                }
-
+                if (paymentReader.IsDBNull(2) || paymentReader.GetString(2) != "Paid") continue;
                 int saleId = paymentReader.GetInt32(0);
-                decimal oldBalance = 0;
-                openBalances.TryGetValue(saleId, out oldBalance);
-                openBalances[saleId] = oldBalance + paymentReader.GetDecimal(1);
+                decimal oldPaid = 0;
+                paidAmounts.TryGetValue(saleId, out oldPaid);
+                paidAmounts[saleId] = oldPaid + paymentReader.GetDecimal(1);
             }
         }
 
@@ -568,8 +593,10 @@ public sealed class DatabaseStore
             {
                 agentName = savedAgentName;
             }
-            openBalances.TryGetValue(sale.Id, out balance);
-            rows.Add(new SaleRow(sale.Date, car, customerName, agentName, sale.Price, sale.PaymentType, balance, sale.Status));
+            paidAmounts.TryGetValue(sale.Id, out decimal paid);
+            balance = sale.Price - paid;
+            if (balance < 0) balance = 0;
+            rows.Add(new SaleRow(sale.Date, car, customerName, agentName, sale.Price, sale.PaymentType, balance, sale.Status, sale.Id, sale.CarId));
         }
 
         DateTime thisMonth = firstDayOfThisMonth;
@@ -591,11 +618,11 @@ public sealed class DatabaseStore
             }
         }
 
-        const string monthSql = "SELECT YEAR(Sale_Date),MONTH(Sale_Date),SUM(Final_Price),AVG(Final_Price) FROM dbo.Sale WHERE Status='Completed' AND Sale_Date>=@StartDate AND (@DateFrom IS NULL OR Sale_Date>=@DateFrom) AND (@AgentId IS NULL OR Agent_ID=@AgentId) AND (@PaymentType='' OR Payment_Type=@PaymentType) GROUP BY YEAR(Sale_Date),MONTH(Sale_Date);";
+        const string monthSql = "SELECT YEAR(Sale_Date),MONTH(Sale_Date),SUM(Final_Price),AVG(Final_Price) FROM dbo.Sale WHERE Status='Completed' AND Sale_Date>=@StartDate AND (@DateFrom IS NULL OR Sale_Date>=@DateFrom) AND (@AgentId IS NULL OR Agent_ID=@AgentId) AND (@PaymentType IS NULL OR Payment_Type=@PaymentType) AND (@SaleStatus IS NULL OR Status=@SaleStatus) GROUP BY YEAR(Sale_Date),MONTH(Sale_Date);";
         using (var monthCommand = new SqlCommand(monthSql, connection))
         {
             monthCommand.Parameters.Add("@StartDate", SqlDbType.Date).Value = start;
-            AddSalesReportFilters(monthCommand, dateFrom, agentId, selectedPaymentType);
+            AddSalesReportFilters(monthCommand, dateFrom, agentId, selectedPaymentType, saleStatus);
             using var monthReader = monthCommand.ExecuteReader();
             while (monthReader.Read())
             {
@@ -608,10 +635,10 @@ public sealed class DatabaseStore
             }
         }
 
-        const string agentSalesSql = "SELECT u.First_Name,u.Last_Name,SUM(s.Final_Price) FROM dbo.Sale s JOIN dbo.Sales_Agent a ON a.Agent_ID=s.Agent_ID JOIN dbo.Users u ON u.User_ID=a.Agent_ID WHERE s.Status='Completed' AND (@DateFrom IS NULL OR s.Sale_Date>=@DateFrom) AND (@AgentId IS NULL OR s.Agent_ID=@AgentId) AND (@PaymentType='' OR s.Payment_Type=@PaymentType) GROUP BY a.Agent_ID,u.First_Name,u.Last_Name ORDER BY SUM(s.Final_Price) DESC;";
+        const string agentSalesSql = "SELECT u.First_Name,u.Last_Name,SUM(s.Final_Price) FROM dbo.Sale s JOIN dbo.Sales_Agent a ON a.Agent_ID=s.Agent_ID JOIN dbo.Users u ON u.User_ID=a.Agent_ID WHERE s.Status='Completed' AND (@DateFrom IS NULL OR s.Sale_Date>=@DateFrom) AND (@AgentId IS NULL OR s.Agent_ID=@AgentId) AND (@PaymentType IS NULL OR s.Payment_Type=@PaymentType) AND (@SaleStatus IS NULL OR s.Status=@SaleStatus) GROUP BY a.Agent_ID,u.First_Name,u.Last_Name ORDER BY SUM(s.Final_Price) DESC;";
         using (var agentCommand = new SqlCommand(agentSalesSql, connection))
         {
-            AddSalesReportFilters(agentCommand, dateFrom, agentId, selectedPaymentType);
+            AddSalesReportFilters(agentCommand, dateFrom, agentId, selectedPaymentType, saleStatus);
             using var agentReader = agentCommand.ExecuteReader();
             while (agentReader.Read())
             {
@@ -620,10 +647,10 @@ public sealed class DatabaseStore
             }
         }
 
-        const string typeSql = "SELECT Payment_Type,COUNT(*) FROM dbo.Sale WHERE Status='Completed' AND (@DateFrom IS NULL OR Sale_Date>=@DateFrom) AND (@AgentId IS NULL OR Agent_ID=@AgentId) AND (@PaymentType='' OR Payment_Type=@PaymentType) GROUP BY Payment_Type;";
+        const string typeSql = "SELECT Payment_Type,COUNT(*) FROM dbo.Sale WHERE Status='Completed' AND (@DateFrom IS NULL OR Sale_Date>=@DateFrom) AND (@AgentId IS NULL OR Agent_ID=@AgentId) AND (@PaymentType IS NULL OR Payment_Type=@PaymentType) AND (@SaleStatus IS NULL OR Status=@SaleStatus) GROUP BY Payment_Type;";
         using (var typeCommand = new SqlCommand(typeSql, connection))
         {
-            AddSalesReportFilters(typeCommand, dateFrom, agentId, selectedPaymentType);
+            AddSalesReportFilters(typeCommand, dateFrom, agentId, selectedPaymentType, saleStatus);
             using var typeReader = typeCommand.ExecuteReader();
             while (typeReader.Read())
             {
@@ -678,22 +705,12 @@ public sealed class DatabaseStore
         string chartData = System.Text.Json.JsonSerializer.Serialize(chart);
         return new SalesReportData(rows, completedSalesTotal, installments, collected, chartData, options);
     }
-    private static void AddSalesReportFilters(SqlCommand command, DateTime? dateFrom, int? agentId, string paymentType)
+    private static void AddSalesReportFilters(SqlCommand command, DateTime? dateFrom, int? agentId, string? paymentType, string? saleStatus)
     {
-        object dateValue = DBNull.Value;
-        if (dateFrom.HasValue)
-        {
-            dateValue = dateFrom.Value;
-        }
-        command.Parameters.Add("@DateFrom", SqlDbType.Date).Value = dateValue;
-
-        object agentValue = DBNull.Value;
-        if (agentId.HasValue)
-        {
-            agentValue = agentId.Value;
-        }
-        command.Parameters.Add("@AgentId", SqlDbType.Int).Value = agentValue;
-        command.Parameters.Add("@PaymentType", SqlDbType.VarChar, 50).Value = paymentType;
+        command.Parameters.Add("@DateFrom", SqlDbType.Date).Value = (object?)dateFrom ?? DBNull.Value;
+        command.Parameters.Add("@AgentId", SqlDbType.Int).Value = (object?)agentId ?? DBNull.Value;
+        command.Parameters.Add("@PaymentType", SqlDbType.VarChar, 50).Value = (object?)paymentType ?? DBNull.Value;
+        command.Parameters.Add("@SaleStatus", SqlDbType.VarChar, 50).Value = (object?)saleStatus ?? DBNull.Value;
     }
     public (int Id, string First, string Last, string Email, string? Phone, string Status)? GetProfile(int userId)
     {
@@ -822,7 +839,6 @@ public sealed class DatabaseStore
                     new RecordField("Email", "Email"),
                     new RecordField("First_Name", "First name"),
                     new RecordField("Last_Name", "Last name"),
-                    new RecordField("Phone", "Phone", "text", true),
                     new RecordField("Account_Status", "Account status", "status")
                 };
             case "Sales agents":
@@ -832,7 +848,6 @@ public sealed class DatabaseStore
                     new RecordField("Email", "Email"),
                     new RecordField("First_Name", "First name"),
                     new RecordField("Last_Name", "Last name"),
-                    new RecordField("Phone", "Phone", "text", true),
                     new RecordField("Account_Status", "Account status", "status"),
                     new RecordField("Hire_Date", "Hire date", "date"),
                     new RecordField("Commision_Rate", "Commission rate", "number")
@@ -844,7 +859,6 @@ public sealed class DatabaseStore
                     new RecordField("Email", "Email"),
                     new RecordField("First_Name", "First name"),
                     new RecordField("Last_Name", "Last name"),
-                    new RecordField("Phone", "Phone", "text", true),
                     new RecordField("Account_Status", "Account status", "status"),
                     new RecordField("Agent_ID", "Sales agent", "select", true, "Agents")
                 };
@@ -934,13 +948,13 @@ public sealed class DatabaseStore
         switch (entity)
         {
             case "Administrators":
-                sql = "SELECT u.User_ID,u.Username,u.Email,u.First_Name,u.Last_Name,u.Phone,u.Account_Status FROM dbo.Admin a JOIN dbo.Users u ON u.User_ID=a.Admin_Id ORDER BY u.Last_Name,u.First_Name;";
+                sql = "SELECT u.User_ID,u.Username,u.Email,u.First_Name,u.Last_Name,u.Account_Status FROM dbo.Admin a JOIN dbo.Users u ON u.User_ID=a.Admin_Id ORDER BY u.Last_Name,u.First_Name;";
                 break;
             case "Sales agents":
-                sql = "SELECT u.User_ID,u.Username,u.Email,u.First_Name,u.Last_Name,u.Phone,u.Account_Status,s.Hire_Date,s.Commision_Rate FROM dbo.Sales_Agent s JOIN dbo.Users u ON u.User_ID=s.Agent_ID ORDER BY u.Last_Name,u.First_Name;";
+                sql = "SELECT u.User_ID,u.Username,u.Email,u.First_Name,u.Last_Name,u.Account_Status,s.Hire_Date,s.Commision_Rate FROM dbo.Sales_Agent s JOIN dbo.Users u ON u.User_ID=s.Agent_ID ORDER BY u.Last_Name,u.First_Name;";
                 break;
             case "Customers":
-                sql = "SELECT u.User_ID,u.Username,u.Email,u.First_Name,u.Last_Name,u.Phone,u.Account_Status,ca.Agent_ID FROM dbo.Customer c JOIN dbo.Users u ON u.User_ID=c.Customer_ID LEFT JOIN dbo.Customer_Assignment ca ON ca.Customer_ID=c.Customer_ID ORDER BY u.Last_Name,u.First_Name;";
+                sql = "SELECT u.User_ID,u.Username,u.Email,u.First_Name,u.Last_Name,u.Account_Status,ca.Agent_ID FROM dbo.Customer c JOIN dbo.Users u ON u.User_ID=c.Customer_ID LEFT JOIN dbo.Customer_Assignment ca ON ca.Customer_ID=c.Customer_ID ORDER BY u.Last_Name,u.First_Name;";
                 break;
             case "Brands":
                 sql = "SELECT Brand_ID,Brand_Name FROM dbo.Brand ORDER BY Brand_Name;";
@@ -1088,6 +1102,11 @@ public sealed class DatabaseStore
     }
     public IReadOnlyList<RecordOption> GetRecordOptions(string source)
     {
+        return GetRecordOptions(source, false);
+    }
+
+    public IReadOnlyList<RecordOption> GetRecordOptions(string source, bool includeSuspendedAgents)
+    {
         string sql;
         switch (source)
         {
@@ -1095,7 +1114,14 @@ public sealed class DatabaseStore
                 sql = "SELECT a.Admin_Id,CONCAT(u.First_Name,' ',u.Last_Name) FROM dbo.Admin a JOIN dbo.Users u ON u.User_ID=a.Admin_Id ORDER BY u.Last_Name,u.First_Name;";
                 break;
             case "Agents":
-                sql = "SELECT a.Agent_ID,CONCAT(u.First_Name,' ',u.Last_Name) FROM dbo.Sales_Agent a JOIN dbo.Users u ON u.User_ID=a.Agent_ID WHERE u.Account_Status='Active' ORDER BY u.Last_Name,u.First_Name;";
+                if (includeSuspendedAgents)
+                {
+                    sql = "SELECT a.Agent_ID,CONCAT(u.First_Name,' ',u.Last_Name,CASE WHEN u.Account_Status='Suspended' THEN ' (Suspended)' ELSE '' END) FROM dbo.Sales_Agent a JOIN dbo.Users u ON u.User_ID=a.Agent_ID ORDER BY u.Last_Name,u.First_Name;";
+                }
+                else
+                {
+                    sql = "SELECT a.Agent_ID,CONCAT(u.First_Name,' ',u.Last_Name) FROM dbo.Sales_Agent a JOIN dbo.Users u ON u.User_ID=a.Agent_ID WHERE u.Account_Status='Active' ORDER BY u.Last_Name,u.First_Name;";
+                }
                 break;
             case "Brands":
                 sql = "SELECT Brand_ID,Brand_Name FROM dbo.Brand ORDER BY Brand_Name;";
@@ -1160,13 +1186,13 @@ public sealed class DatabaseStore
         switch (entity)
         {
             case "Administrators":
-                sql = "SELECT u.Username,u.Email,u.First_Name,u.Last_Name,u.Phone FROM dbo.Admin a JOIN dbo.Users u ON u.User_ID=a.Admin_Id WHERE a.Admin_Id=@Id;";
+                sql = "SELECT u.Username,u.Email,u.First_Name,u.Last_Name FROM dbo.Admin a JOIN dbo.Users u ON u.User_ID=a.Admin_Id WHERE a.Admin_Id=@Id;";
                 break;
             case "Sales agents":
-                sql = "SELECT u.Username,u.Email,u.First_Name,u.Last_Name,u.Phone,s.Hire_Date,s.Commision_Rate FROM dbo.Sales_Agent s JOIN dbo.Users u ON u.User_ID=s.Agent_ID WHERE s.Agent_ID=@Id;";
+                sql = "SELECT u.Username,u.Email,u.First_Name,u.Last_Name,s.Hire_Date,s.Commision_Rate FROM dbo.Sales_Agent s JOIN dbo.Users u ON u.User_ID=s.Agent_ID WHERE s.Agent_ID=@Id;";
                 break;
             case "Customers":
-                sql = "SELECT u.Username,u.Email,u.First_Name,u.Last_Name,u.Phone,ca.Agent_ID FROM dbo.Customer c JOIN dbo.Users u ON u.User_ID=c.Customer_ID LEFT JOIN dbo.Customer_Assignment ca ON ca.Customer_ID=c.Customer_ID WHERE c.Customer_ID=@Id;";
+                sql = "SELECT u.Username,u.Email,u.First_Name,u.Last_Name,ca.Agent_ID FROM dbo.Customer c JOIN dbo.Users u ON u.User_ID=c.Customer_ID LEFT JOIN dbo.Customer_Assignment ca ON ca.Customer_ID=c.Customer_ID WHERE c.Customer_ID=@Id;";
                 break;
             case "Brands":
                 sql = "SELECT Brand_Name FROM dbo.Brand WHERE Brand_ID=@Id;";
@@ -1285,10 +1311,10 @@ public sealed class DatabaseStore
             if (isEdit)
             {
                 CheckUsernamePassword(connection, sqlTransaction, id, values[0], password);
-                const string updateSql = "UPDATE dbo.Users SET Username=@Username,Email=@Email,First_Name=@First_Name,Last_Name=@Last_Name,Phone=@Phone WHERE User_ID=@Id;";
+                const string updateSql = "UPDATE dbo.Users SET Username=@Username,Email=@Email,First_Name=@First_Name,Last_Name=@Last_Name WHERE User_ID=@Id;";
                 using (var updateUser = new SqlCommand(updateSql, connection, sqlTransaction))
                 {
-                    AddCustomerParameters(updateUser, values, id);
+                    AddCustomerParameters(updateUser, values, id, false);
                     updateUser.ExecuteNonQuery();
                 }
 
@@ -1301,7 +1327,7 @@ public sealed class DatabaseStore
                     passwordCommand.ExecuteNonQuery();
                 }
 
-                SaveCustomerAssignment(connection, sqlTransaction, id, Int(values[5]));
+                SaveCustomerAssignment(connection, sqlTransaction, id, Int(values[4]));
             }
             else
             {
@@ -1314,7 +1340,7 @@ public sealed class DatabaseStore
                 const string insertUserSql = "INSERT dbo.Users(User_ID,Username,Email,Password,First_Name,Last_Name,Phone,Account_Status) VALUES(@Id,@Username,@Email,@Password,@First_Name,@Last_Name,@Phone,'Active');";
                 using (var insertUser = new SqlCommand(insertUserSql, connection, sqlTransaction))
                 {
-                    AddCustomerParameters(insertUser, values, userId);
+                    AddCustomerParameters(insertUser, values, userId, true);
                     insertUser.Parameters.Add("@Password", SqlDbType.VarChar, 255).Value = HashPassword(values[0], password);
                     insertUser.ExecuteNonQuery();
                 }
@@ -1327,7 +1353,7 @@ public sealed class DatabaseStore
                     insertCustomer.ExecuteNonQuery();
                 }
 
-                SaveCustomerAssignment(connection, sqlTransaction, userId, Int(values[5]));
+                SaveCustomerAssignment(connection, sqlTransaction, userId, Int(values[4]));
             }
         }
         else
@@ -1383,7 +1409,7 @@ public sealed class DatabaseStore
         string userSql;
         if (isEdit)
         {
-            userSql = "UPDATE dbo.Users SET Username=@Username,Email=@Email,First_Name=@FirstName,Last_Name=@LastName,Phone=@Phone WHERE User_ID=@Id;";
+            userSql = "UPDATE dbo.Users SET Username=@Username,Email=@Email,First_Name=@FirstName,Last_Name=@LastName WHERE User_ID=@Id;";
         }
         else
         {
@@ -1392,7 +1418,7 @@ public sealed class DatabaseStore
 
         using (var userCommand = new SqlCommand(userSql, connection, transaction))
         {
-            AddAccountUserParameters(userCommand, values, id);
+            AddAccountUserParameters(userCommand, values, id, !isEdit);
             if (!isEdit)
             {
                 userCommand.Parameters.Add("@Password", SqlDbType.VarChar, 255).Value = HashPassword(username, password);
@@ -1421,8 +1447,8 @@ public sealed class DatabaseStore
             if (isEdit)
             {
                 using var roleCommand = new SqlCommand("UPDATE dbo.Sales_Agent SET Hire_Date=@HireDate,Commision_Rate=@Rate WHERE Agent_ID=@Id;", connection, transaction);
-                roleCommand.Parameters.Add("@HireDate", SqlDbType.Date).Value = DateTime.Parse(values[5], CultureInfo.InvariantCulture).Date;
-                roleCommand.Parameters.Add("@Rate", SqlDbType.Decimal).Value = decimal.Parse(values[6], CultureInfo.InvariantCulture);
+                roleCommand.Parameters.Add("@HireDate", SqlDbType.Date).Value = DateTime.Parse(values[4], CultureInfo.InvariantCulture).Date;
+                roleCommand.Parameters.Add("@Rate", SqlDbType.Decimal).Value = decimal.Parse(values[5], CultureInfo.InvariantCulture);
                 roleCommand.Parameters.Add("@Id", SqlDbType.Int).Value = id;
                 roleCommand.ExecuteNonQuery();
             }
@@ -1431,8 +1457,8 @@ public sealed class DatabaseStore
                 using var roleCommand = new SqlCommand("INSERT dbo.Sales_Agent(Hire_Date,Commision_Rate,Agent_ID,Created_By_User_ID) VALUES(@HireDate,@Rate,@Id,@CreatorId);", connection, transaction);
                 roleCommand.Parameters.Add("@Id", SqlDbType.Int).Value = id;
                 roleCommand.Parameters.Add("@CreatorId", SqlDbType.Int).Value = ownerId;
-                roleCommand.Parameters.Add("@HireDate", SqlDbType.Date).Value = DateTime.Parse(values[5], CultureInfo.InvariantCulture).Date;
-                roleCommand.Parameters.Add("@Rate", SqlDbType.Decimal).Value = decimal.Parse(values[6], CultureInfo.InvariantCulture);
+                roleCommand.Parameters.Add("@HireDate", SqlDbType.Date).Value = DateTime.Parse(values[4], CultureInfo.InvariantCulture).Date;
+                roleCommand.Parameters.Add("@Rate", SqlDbType.Decimal).Value = decimal.Parse(values[5], CultureInfo.InvariantCulture);
                 roleCommand.ExecuteNonQuery();
             }
         }
@@ -1457,19 +1483,17 @@ public sealed class DatabaseStore
             throw new InvalidOperationException("Enter a new password when changing the username.");
         }
     }
-    private static void AddAccountUserParameters(SqlCommand command, IReadOnlyList<string> values, int id)
+    private static void AddAccountUserParameters(SqlCommand command, IReadOnlyList<string> values, int id, bool includePhone)
     {
         command.Parameters.Add("@Id", SqlDbType.Int).Value = id;
         command.Parameters.Add("@Username", SqlDbType.VarChar, 50).Value = values[0];
         command.Parameters.Add("@Email", SqlDbType.VarChar, 255).Value = values[1];
         command.Parameters.Add("@FirstName", SqlDbType.VarChar, 50).Value = values[2];
         command.Parameters.Add("@LastName", SqlDbType.VarChar, 50).Value = values[3];
-        object phoneValue = DBNull.Value;
-        if (!string.IsNullOrWhiteSpace(values[4]))
+        if (includePhone)
         {
-            phoneValue = values[4];
+            command.Parameters.Add("@Phone", SqlDbType.VarChar, 20).Value = DBNull.Value;
         }
-        command.Parameters.Add("@Phone", SqlDbType.VarChar, 20).Value = phoneValue;
     }
 
     private static string GetWriteSql(string entity, bool edit)
@@ -1733,19 +1757,17 @@ public sealed class DatabaseStore
         insert.ExecuteNonQuery();
     }
 
-    private static void AddCustomerParameters(SqlCommand command, IReadOnlyList<string> values, int id)
+    private static void AddCustomerParameters(SqlCommand command, IReadOnlyList<string> values, int id, bool includePhone)
     {
         command.Parameters.Add("@Id", SqlDbType.Int).Value = id;
         command.Parameters.Add("@Username", SqlDbType.VarChar, 50).Value = values[0];
         command.Parameters.Add("@Email", SqlDbType.VarChar, 255).Value = values[1];
         command.Parameters.Add("@First_Name", SqlDbType.VarChar, 50).Value = values[2];
         command.Parameters.Add("@Last_Name", SqlDbType.VarChar, 50).Value = values[3];
-        object phoneValue = DBNull.Value;
-        if (!string.IsNullOrWhiteSpace(values[4]))
+        if (includePhone)
         {
-            phoneValue = values[4];
+            command.Parameters.Add("@Phone", SqlDbType.VarChar, 20).Value = DBNull.Value;
         }
-        command.Parameters.Add("@Phone", SqlDbType.VarChar, 20).Value = phoneValue;
     }
 
     private static int NextId(string entity, SqlConnection connection, SqlTransaction transaction)
