@@ -1,12 +1,22 @@
-﻿@page
+@page
 @model DriveDeal_Team13.Pages.Customer.SalesModel
 @{
-    ViewData["Title"] = "My Purchases";
+    ViewData["Title"] = "Purchases & Payments";
     Layout = "_CustomerLayout";
+    var totalValue = Model.Sales.Sum(sale => sale.FinalPrice);
+    var totalBalance = Model.Sales.Sum(sale => sale.RemainingBalance);
+    var paidValue = Math.Max(0m, totalValue - totalBalance);
+    var paidPercent = totalValue <= 0 ? 0 : (int)Math.Round(paidValue / totalValue * 100m);
+    paidPercent = Math.Clamp(paidPercent, 0, 100);
 }
 
-<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
-    <h1 class="h2">My Purchases</h1>
+<div class="dd-page-heading">
+    <div class="dd-page-heading-copy">
+        <p class="dd-breadcrumb">Customer workspace <span>/</span> Purchases</p>
+        <p class="dd-kicker">Customer workspace</p>
+        <h1>Purchases &amp; payments</h1>
+        <p>Review your vehicle purchases, payment methods, and any outstanding balance.</p>
+    </div>
 </div>
 
 @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
@@ -16,51 +26,139 @@
 
 @if (Model.Sales.Any())
 {
-    <div class="table-responsive">
-        <table class="table table-striped">
-            <thead>
-                <tr>
-                    <th>Date</th>
-                    <th>Car</th>
-                    <th>Final Price</th>
-                    <th>Payment Type</th>
-                    <th>Status</th>
-                    <th>Balance</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var sale in Model.Sales)
-                {
-                    <tr>
-                        <td>@sale.SaleDate.ToString("yyyy-MM-dd")</td>
-                        <td>@sale.Car</td>
-                        <td>@sale.FinalPrice.ToString("C")</td>
-                        <td>@sale.PaymentType</td>
-                        <td><span class="badge bg-@GetStatusBadgeClass(sale.Status)">@sale.Status</span></td>
-                        <td>@sale.RemainingBalance.ToString("C")</td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+    <div class="dd-purchase-selector">
+        @foreach (var sale in Model.Sales)
+        {
+            <article class="dd-panel dd-purchase-tile">
+                <img src="@GetCarImage(sale.Car)" alt="@sale.Car" loading="lazy" />
+                <div class="min-w-0 flex-grow-1">
+                    <strong>@sale.Car</strong>
+                    <small>@sale.PaymentType · @sale.SaleDate.ToString("MMM dd, yyyy")</small>
+                    <span class="dd-status @GetStatusClass(sale.Status) mt-2">@sale.Status</span>
+                </div>
+            </article>
+        }
     </div>
+
+    <div class="dd-metric-grid">
+        <article class="dd-panel dd-metric-card">
+            <small>Total purchase value</small>
+            <strong>@totalValue.ToString("C0")</strong>
+        </article>
+        <article class="dd-panel dd-metric-card">
+            <small>Paid so far</small>
+            <strong>@paidValue.ToString("C0")</strong>
+        </article>
+        <article class="dd-panel dd-metric-card">
+            <small>Remaining balance</small>
+            <strong>@totalBalance.ToString("C0")</strong>
+        </article>
+    </div>
+
+    <div class="dd-panel dd-progress-panel mb-3">
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+            <h2 class="h6 fw-bold mb-0">Overall payment progress</h2>
+            <strong class="text-primary">@paidPercent% paid</strong>
+        </div>
+        <div class="dd-progress-track" role="progressbar" aria-label="Overall payment progress" aria-valuenow="@paidPercent" aria-valuemin="0" aria-valuemax="100">
+            <span style="width:@paidPercent%"></span>
+        </div>
+        <div class="dd-money-row mt-2">
+            <span>@paidValue.ToString("C0") paid</span>
+            <span>@totalBalance.ToString("C0") remaining</span>
+        </div>
+    </div>
+
+    <section class="dd-panel dd-ledger">
+        <div class="dd-ledger-heading">Purchase history</div>
+        <div class="table-responsive">
+            <table class="table mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th>Purchase date</th>
+                        <th>Vehicle</th>
+                        <th>Final price</th>
+                        <th>Payment type</th>
+                        <th>Remaining balance</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var sale in Model.Sales)
+                    {
+                        <tr>
+                            <td>@sale.SaleDate.ToString("MMM dd, yyyy")</td>
+                            <td class="fw-semibold">@sale.Car</td>
+                            <td class="fw-semibold">@sale.FinalPrice.ToString("C0")</td>
+                            <td>@sale.PaymentType</td>
+                            <td>@sale.RemainingBalance.ToString("C0")</td>
+                            <td><span class="dd-status @GetStatusClass(sale.Status)">@sale.Status</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
 }
 else
 {
-    <div class="alert alert-info">
-        <h4>No purchases yet</h4>
-        <p>Your completed or reserved purchases will appear here.</p>
+    <div class="dd-empty-state">
+        <h3>No purchases yet</h3>
+        <p>Your completed or reserved vehicle purchases will appear here.</p>
+        <a asp-page="/Customer/BrowseCars" class="btn btn-primary mt-3">Browse available cars</a>
     </div>
 }
 
 @functions {
-    private string GetStatusBadgeClass(string status)
+    private string GetCarImage(string? carName)
     {
-        return status switch
-        {
-            "Completed" => "success",
-            "Reserved" => "warning",
-            "Cancelled" => "secondary",
-            _ => "secondary"
-        };
+        var model = (carName ?? "").ToLowerInvariant();
+
+        // Existing Drive Deal showroom photos.
+        if (model.Contains("corolla")) return "/images/cars/car-0.webp";
+        if (model.Contains("compass")) return "/images/cars/car-1.webp";
+        if (model.Contains("elantra")) return "/images/cars/car-2.webp";
+        if (model.Contains("301") || model.Contains("peugeot")) return "/images/cars/car-3.webp";
+        if (model.Contains("escape")) return "/images/cars/car-4.webp";
+        if (model.Contains("yaris")) return "/images/cars/car-5.webp";
+
+        // Model-specific photos added for the rest of the seeded inventory.
+        if (model.Contains("rav4")) return "/images/cars/toyota-rav4.webp";
+        if (model.Contains("civic")) return "/images/cars/honda-civic.webp";
+        if (model.Contains("cr-v") || model.Contains("crv")) return "/images/cars/honda-cr-v.webp";
+        if (model.Contains("focus")) return "/images/cars/ford-focus.webp";
+        if (model.Contains("ranger")) return "/images/cars/ford-ranger.webp";
+        if (model.Contains("cx-5") || model.Contains("cx5")) return "/images/cars/mazda-cx5.webp";
+        if (model.Contains("mazda3")) return "/images/cars/mazda3.webp";
+        if (model.Contains("tucson")) return "/images/cars/hyundai-tucson.webp";
+        if (model.Contains("sentra")) return "/images/cars/nissan-sentra.webp";
+        if (model.Contains("qashqai")) return "/images/cars/nissan-qashqai.webp";
+        if (model.Contains("320i")) return "/images/cars/bmw-320i.webp";
+        if (model.Contains("c200")) return "/images/cars/mercedes-c200.webp";
+        if (model.Contains("cerato")) return "/images/cars/kia-cerato.webp";
+        if (model.Contains("sportage")) return "/images/cars/kia-sportage.webp";
+        if (model.Contains("picanto")) return "/images/cars/kia-picanto.webp";
+        if (model.Contains("cruze")) return "/images/cars/chevrolet-cruze.webp";
+
+        // The final eight catalog models use their direct image-host URLs.
+        // These load in the browser and therefore require an internet connection.
+        if (model.Contains("golf")) return "https://s1.cdn.autoevolution.com/images/news/gallery/photo-comparison-volkswagen-golf-is-the-8th-gen-identical-to-the-old-one_59.jpg";
+        if (model.Contains("tiguan")) return "https://platform.cstatic-images.com/in/v2/stock_photos/cd32fe5d-9d41-4f5b-91cf-4f6b157a6317/25f37c76-273b-47c5-8f4f-4564b222bffb.png";
+        if (model.Contains("a4")) return "https://carimages.d2cmedia.ca/newcarimages/en/cb69848694a5028/Audi/A4/2020/640/411733-UFJPR1JFU1NJVg/white/front45.png";
+        if (model.Contains("duster")) return "https://ymimg1.b8cdn.com/uploads/car_model/5319/pictures/4814856/2019_Renault_Duster.jpg";
+        if (model.Contains("swift")) return "https://247.checkoutstore.co.uk/cars.checkoutstore.co.uk/variants/653/44.webp";
+        if (model.Contains("octavia")) return "https://www.autocar.co.uk/sites/autocar.co.uk/files/styles/gallery_slide/public/images/car-reviews/first-drives/legacy/93-skoda-octavia-hatch-2020-studio-front.jpg?itok=aJqTVSsm";
+        if (model.Contains("outlander")) return "https://platform.cstatic-images.com/in/v2/stock_photos/9e8f6e45-b2bd-4db7-b983-4713b5239cc8/4d6d811d-b394-452c-878d-a287c86b7adc.png";
+        if (model.Contains("tipo")) return "https://ymimg1.b8cdn.com/resized/car_model/5796/logo/spotlight_web_fiat-tipo-sedan.png";
+
+        return "/images/cars/car-0.webp";
     }
+
+    private string GetStatusClass(string status) => status switch
+    {
+        "Completed" => "dd-status-success",
+        "Reserved" => "dd-status-warning",
+        "Cancelled" => "dd-status-muted",
+        _ => "dd-status-info"
+    };
 }

@@ -47,3 +47,32 @@ html, body { min-height: 100%; }
     .dd-auth-frame .my-4 { margin-top: 1rem !important; margin-bottom: 1rem !important; }
     .dd-auth-card .card-body { padding: 1.25rem !important; }
 }
+
+/* DriveDeal landing */
+.dd-landing { min-height: 100vh; background: linear-gradient(135deg, #0f2744 0%, #1a365d 45%, #234e7a 100%); }
+.dd-landing-nav { border-bottom: 1px solid rgba(255,255,255,.12); }
+.dd-hero { padding-bottom: 2rem; }
+.dd-hero-car { border-radius: 1rem; }
+.dd-feature-card { border-radius: .75rem; }
+.dd-feature-icon { width: 2.25rem; height: 2.25rem; border-radius: 50%; background:#1a365d; color:#fff; display:grid; place-items:center; font-weight:700; }
+.dd-landing-footer { background: rgba(0,0,0,.2); border-top: 1px solid rgba(255,255,255,.1); }
+
+/* Car image + DriveDeal watermark */
+.dd-watermark-wrap { position: relative; overflow: hidden; background:#e9eef5; }
+.dd-watermark-wrap img { width:100%; height:100%; object-fit: cover; display:block; }
+.dd-watermark {
+  position:absolute; right:10px; bottom:10px;
+  padding:.2rem .55rem; border-radius:.25rem;
+  font-weight:800; font-size:.78rem; letter-spacing:.12em;
+  color:rgba(26,54,93,.85); background:rgba(255,255,255,.72);
+  border:1px solid rgba(26,54,93,.18); pointer-events:none; user-select:none;
+}
+.dd-watermark-center {
+  position:absolute; inset:0; display:grid; place-items:center;
+  font-weight:800; font-size:2rem; letter-spacing:.2em; color:rgba(26,54,93,.10);
+  pointer-events:none; user-select:none; transform: rotate(-18deg);
+}
+.dd-car-card-img { height: 210px; }
+.dd-car-main-img { height: 340px; }
+.dd-car-thumb { height: 140px; border-radius:.5rem; }
+@media (max-width: 767.98px){ .dd-car-main-img{ height: 240px; } .dd-car-thumb{ height: 110px; } }

@@ -1,69 +1,132 @@
-﻿@page
+@page
 @model DriveDeal_Team13.Pages.Guest.BrowseCarsModel
 @{
     ViewData["Title"] = "Browse Cars";
-    Layout = null;
+    Layout = "_GuestLayout";
 }
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Browse Cars - DriveDeal</title>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-</head>
-<body class="bg-light">
-    <div class="container py-4">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <div>
-                <h1 class="h3 mb-0">DriveDeal</h1>
-                <p class="text-secondary mb-0">Browse available cars as a guest</p>
-            </div>
-            <div class="d-flex gap-2">
-                <a asp-page="/Guest/Inquiry" class="btn btn-primary">Send Inquiry</a>
-                <a asp-page="/Login" class="btn btn-outline-secondary">Login</a>
-            </div>
-        </div>
 
-        <form method="get" class="row g-2 mb-4">
-            <div class="col-md-5">
-                <input name="q" value="@Model.Q" class="form-control" placeholder="Search model, brand, color..." />
+<div class="dd-page-heading">
+    <div class="dd-page-heading-copy">
+        <p class="dd-breadcrumb">Home <span>/</span> Browse cars</p>
+        <p class="dd-kicker">Showroom inventory</p>
+        <h1>Find your next car.</h1>
+        <p>Explore available vehicles, compare key details, and contact the showroom when you are ready.</p>
+    </div>
+</div>
+
+<div class="dd-inventory-layout">
+    <aside class="dd-panel dd-filter-panel">
+        <div class="dd-filter-heading">
+            <h2>☷ Search inventory</h2>
+            <a asp-page="/Guest/BrowseCars">Reset</a>
+        </div>
+        <form method="get" class="dd-filter-form">
+            <div class="mb-3">
+                <label for="guestCarSearch" class="form-label">Search vehicles</label>
+                <input id="guestCarSearch" name="q" value="@Model.Q" class="form-control" placeholder="Try Toyota or SUV" />
             </div>
-            <div class="col-md-2">
-                <button type="submit" class="btn btn-primary w-100">Search</button>
+            <div class="dd-filter-submit">
+                <button type="submit" class="btn btn-primary w-100">Search cars</button>
             </div>
         </form>
+        <div class="dd-contact-note mt-3">No account is needed to browse the inventory. You can send a guest inquiry about any listed vehicle.</div>
+    </aside>
 
+    <section class="dd-inventory-main" aria-label="Available vehicles">
+        <div class="dd-inventory-toolbar">
+            <span class="dd-inventory-count">@Model.Cars.Count vehicle@(Model.Cars.Count == 1 ? "" : "s") found</span>
+            <span class="text-secondary small">Showroom inventory</span>
+        </div>
         @if (Model.Cars.Any())
         {
-            <div class="row">
+            <div class="dd-car-grid">
                 @foreach (var car in Model.Cars)
                 {
-                    <div class="col-md-6 col-lg-4 mb-4">
-                        <div class="card h-100">
-                            <div class="card-body">
-                                <h5 class="card-title">@car.Year @car.Brand @car.ModelName</h5>
-                                <p class="card-text mb-2">
-                                    <strong>Color:</strong> @car.Color<br />
-                                    <strong>Mileage:</strong> @car.Mileage.ToString("N0") km<br />
-                                    <strong>Price:</strong> @car.Price.ToString("C")
-                                </p>
-                                <span class="badge bg-success mb-3">@car.Status</span>
-                                <div class="d-flex gap-2">
-                                    <a asp-page="/Guest/CarDetails" asp-route-id="@car.CarId" class="btn btn-sm btn-outline-secondary">View Details</a>
-                                    <a asp-page="/Guest/Inquiry" asp-route-carId="@car.CarId" class="btn btn-sm btn-primary">Inquire</a>
-                                </div>
+                    <article class="dd-car-card">
+                        <div class="dd-car-photo">
+                            <img src="@GetCarImage(car.ModelName)" alt="@car.Year @car.Brand @car.ModelName" loading="lazy" />
+                            <span class="dd-status @GetStatusClass(car.Status)">@car.Status</span>
+                        </div>
+                        <div class="dd-car-body">
+                            <p class="dd-car-type">Showroom vehicle</p>
+                            <div class="dd-car-title-row">
+                                <h2 class="dd-car-title">@car.Year @car.Brand @car.ModelName</h2>
+                                <span class="dd-car-price">@car.Price.ToString("C0")</span>
+                            </div>
+                            <div class="dd-car-specs">
+                                <span class="dd-car-spec">◷ @car.Mileage.ToString("N0") km</span>
+                                <span class="dd-car-spec">◉ @car.Color</span>
+                            </div>
+                            <div class="dd-car-actions">
+                                <a asp-page="/Guest/CarDetails" asp-route-id="@car.CarId" class="btn btn-outline-secondary">View details</a>
+                                <a asp-page="/Guest/Inquiry" asp-route-carId="@car.CarId" class="btn btn-primary">Inquire</a>
                             </div>
                         </div>
-                    </div>
+                    </article>
                 }
             </div>
         }
         else
         {
-            <div class="alert alert-info">No cars available right now.</div>
+            <div class="dd-empty-state">
+                <h3>No vehicles found</h3>
+                <p>Try another search term or reset the search to see the full inventory.</p>
+                <a asp-page="/Guest/BrowseCars" class="btn btn-outline-primary mt-3">Show all cars</a>
+            </div>
         }
-    </div>
-</body>
-</html>
+    </section>
+</div>
+
+@functions {
+    private string GetCarImage(string? carName)
+    {
+        var model = (carName ?? "").ToLowerInvariant();
+
+        // Existing Drive Deal showroom photos.
+        if (model.Contains("corolla")) return "/images/cars/car-0.webp";
+        if (model.Contains("compass")) return "/images/cars/car-1.webp";
+        if (model.Contains("elantra")) return "/images/cars/car-2.webp";
+        if (model.Contains("301") || model.Contains("peugeot")) return "/images/cars/car-3.webp";
+        if (model.Contains("escape")) return "/images/cars/car-4.webp";
+        if (model.Contains("yaris")) return "/images/cars/car-5.webp";
+
+        // Model-specific photos added for the rest of the seeded inventory.
+        if (model.Contains("rav4")) return "/images/cars/toyota-rav4.webp";
+        if (model.Contains("civic")) return "/images/cars/honda-civic.webp";
+        if (model.Contains("cr-v") || model.Contains("crv")) return "/images/cars/honda-cr-v.webp";
+        if (model.Contains("focus")) return "/images/cars/ford-focus.webp";
+        if (model.Contains("ranger")) return "/images/cars/ford-ranger.webp";
+        if (model.Contains("cx-5") || model.Contains("cx5")) return "/images/cars/mazda-cx5.webp";
+        if (model.Contains("mazda3")) return "/images/cars/mazda3.webp";
+        if (model.Contains("tucson")) return "/images/cars/hyundai-tucson.webp";
+        if (model.Contains("sentra")) return "/images/cars/nissan-sentra.webp";
+        if (model.Contains("qashqai")) return "/images/cars/nissan-qashqai.webp";
+        if (model.Contains("320i")) return "/images/cars/bmw-320i.webp";
+        if (model.Contains("c200")) return "/images/cars/mercedes-c200.webp";
+        if (model.Contains("cerato")) return "/images/cars/kia-cerato.webp";
+        if (model.Contains("sportage")) return "/images/cars/kia-sportage.webp";
+        if (model.Contains("picanto")) return "/images/cars/kia-picanto.webp";
+        if (model.Contains("cruze")) return "/images/cars/chevrolet-cruze.webp";
+
+        // The final eight catalog models use their direct image-host URLs.
+        // These load in the browser and therefore require an internet connection.
+        if (model.Contains("golf")) return "https://s1.cdn.autoevolution.com/images/news/gallery/photo-comparison-volkswagen-golf-is-the-8th-gen-identical-to-the-old-one_59.jpg";
+        if (model.Contains("tiguan")) return "https://platform.cstatic-images.com/in/v2/stock_photos/cd32fe5d-9d41-4f5b-91cf-4f6b157a6317/25f37c76-273b-47c5-8f4f-4564b222bffb.png";
+        if (model.Contains("a4")) return "https://carimages.d2cmedia.ca/newcarimages/en/cb69848694a5028/Audi/A4/2020/640/411733-UFJPR1JFU1NJVg/white/front45.png";
+        if (model.Contains("duster")) return "https://ymimg1.b8cdn.com/uploads/car_model/5319/pictures/4814856/2019_Renault_Duster.jpg";
+        if (model.Contains("swift")) return "https://247.checkoutstore.co.uk/cars.checkoutstore.co.uk/variants/653/44.webp";
+        if (model.Contains("octavia")) return "https://www.autocar.co.uk/sites/autocar.co.uk/files/styles/gallery_slide/public/images/car-reviews/first-drives/legacy/93-skoda-octavia-hatch-2020-studio-front.jpg?itok=aJqTVSsm";
+        if (model.Contains("outlander")) return "https://platform.cstatic-images.com/in/v2/stock_photos/9e8f6e45-b2bd-4db7-b983-4713b5239cc8/4d6d811d-b394-452c-878d-a287c86b7adc.png";
+        if (model.Contains("tipo")) return "https://ymimg1.b8cdn.com/resized/car_model/5796/logo/spotlight_web_fiat-tipo-sedan.png";
+
+        return "/images/cars/car-0.webp";
+    }
+
+    private string GetStatusClass(string status) => status switch
+    {
+        "Available" => "dd-status-success",
+        "Reserved" => "dd-status-warning",
+        "Sold" => "dd-status-muted",
+        _ => "dd-status-info"
+    };
+}

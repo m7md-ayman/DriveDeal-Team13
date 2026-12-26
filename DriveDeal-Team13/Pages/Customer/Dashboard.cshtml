@@ -1,99 +1,170 @@
-﻿@page
+@page
 @model DriveDeal_Team13.Pages.Customer.DashboardModel
 @{
-    ViewData["Title"] = "Customer Dashboard";
+    ViewData["Title"] = "Dashboard";
     Layout = "_CustomerLayout";
 }
 
-<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
-    <h1 class="h2">Customer Dashboard</h1>
-    <div class="btn-toolbar mb-2 mb-md-0">
-        <div class="btn-group me-2">
-            <span class="btn btn-sm btn-outline-secondary">@Model.CustomerName</span>
-        </div>
+<section class="dd-dashboard-hero">
+    <p class="dd-kicker">Your DriveDeal workspace</p>
+    <h1>Welcome back, @Model.CustomerName.</h1>
+    <p>Pick up where you left off, explore available cars, or arrange your next showroom visit.</p>
+    <div class="dd-hero-actions">
+        <a asp-page="/Customer/BrowseCars" class="btn btn-primary">Browse cars <span aria-hidden="true">→</span></a>
+        <a asp-page="/Customer/TestDrives" class="btn btn-light">Book test drive</a>
+        <a asp-page="/Customer/Inquiries" class="btn btn-outline-light">Send inquiry</a>
+    </div>
+</section>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        <article class="dd-panel dd-stat-card">
+            <span class="dd-stat-icon" aria-hidden="true">▣</span>
+            <div>
+                <p class="dd-stat-label">Available vehicles</p>
+                <p class="dd-stat-value">@Model.AvailableCars.Count</p>
+                <p class="dd-stat-note">Cars currently listed in the showroom</p>
+            </div>
+        </article>
+    </div>
+    <div class="col-md-6">
+        <article class="dd-panel dd-stat-card">
+            <span class="dd-stat-icon" aria-hidden="true">▤</span>
+            <div>
+                <p class="dd-stat-label">Recent inquiries</p>
+                <p class="dd-stat-value">@Model.RecentInquiries.Count</p>
+                <p class="dd-stat-note">Your latest conversations with the team</p>
+            </div>
+        </article>
     </div>
 </div>
 
-<div class="row mb-4">
-    <div class="col-12">
-        <div class="alert alert-info">
-            <h4>Welcome back, @Model.CustomerName!</h4>
-            <p class="mb-0">Browse available cars, send inquiries, and schedule test drives.</p>
-        </div>
-    </div>
+<div class="dd-section-heading">
+    <h2>Your latest activity</h2>
+    <a asp-page="/Customer/Inquiries">View all inquiries →</a>
 </div>
+@if (Model.RecentInquiries.Any())
+{
+    @foreach (var inquiry in Model.RecentInquiries)
+    {
+        <article class="dd-panel dd-activity-card">
+            <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+                <div>
+                    <p class="dd-activity-title">@inquiry.Car</p>
+                    <span class="dd-activity-meta">@inquiry.Date.ToString("MMM dd, yyyy")</span>
+                </div>
+                <span class="dd-status @GetStatusClass(inquiry.Status)">@inquiry.Status</span>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(inquiry.Reply))
+            {
+                <p class="dd-activity-reply mb-0">@inquiry.Reply</p>
+            }
+            else
+            {
+                <p class="dd-activity-meta mt-2 mb-0">No reply yet. Your inquiry is still in the workspace.</p>
+            }
+        </article>
+    }
+}
+else
+{
+    <div class="dd-empty-state">
+        <h3>No recent inquiries</h3>
+        <p>When you contact the showroom, your conversations will appear here.</p>
+        <a asp-page="/Customer/Inquiries" class="btn btn-primary mt-3">Create an inquiry</a>
+    </div>
+}
 
-<div class="row mb-4">
-    <div class="col-12">
-        <h2>Available Cars</h2>
-        @if (Model.AvailableCars.Any())
+<div class="dd-section-heading">
+    <h2>Recommended available cars</h2>
+    <a asp-page="/Customer/BrowseCars">See all cars <span aria-hidden="true">→</span></a>
+</div>
+@if (Model.AvailableCars.Any())
+{
+    <div class="dd-car-grid">
+        @foreach (var car in Model.AvailableCars.Take(4))
         {
-            <div class="row">
-                @foreach (var car in Model.AvailableCars)
-                {
-                    <div class="col-md-6 col-lg-4 mb-4">
-                        <div class="card h-100">
-                            <div class="card-body">
-                                <h5 class="card-title">@car.Year @car.ModelName</h5>
-                                <p class="card-text">
-                                    <strong>Color:</strong> @car.Color<br>
-                                    <strong>Mileage:</strong> @car.Mileage.ToString("N0") km<br>
-                                    <strong>Price:</strong> @car.Price.ToString("C")<br>
-                                    <strong>Status:</strong> <span class="badge bg-success">@car.Status</span>
-                                </p>
-                                <div class="d-flex gap-2">
-                                    <a asp-page="/Customer/Inquiries" asp-route-carId="@car.CarId" class="btn btn-primary btn-sm">Inquire</a>
-                                    <a asp-page="/Customer/TestDrives" asp-route-carId="@car.CarId" class="btn btn-outline-primary btn-sm">Test Drive</a>
-                                </div>
-                            </div>
-                        </div>
+            <article class="dd-car-card">
+                <div class="dd-car-photo">
+                    <img src="@GetCarImage(car.ModelName)" alt="@car.Year @car.ModelName" loading="lazy" />
+                    <span class="dd-status dd-status-success">@car.Status</span>
+                </div>
+                <div class="dd-car-body">
+                    <p class="dd-car-type">Showroom vehicle</p>
+                    <div class="dd-car-title-row">
+                        <h3 class="dd-car-title">@car.Year @car.ModelName</h3>
+                        <span class="dd-car-price">@car.Price.ToString("C0")</span>
                     </div>
-                }
-            </div>
-        }
-        else
-        {
-            <div class="alert alert-warning">
-                <p>No cars currently available. Please check back later.</p>
-            </div>
+                    <div class="dd-car-specs">
+                        <span class="dd-car-spec">◷ @car.Mileage.ToString("N0") km</span>
+                        <span class="dd-car-spec">◉ @car.Color</span>
+                    </div>
+                    <div class="dd-car-actions">
+                        <a asp-page="/Customer/CarDetails" asp-route-id="@car.CarId" class="btn btn-outline-secondary">View details</a>
+                        <a asp-page="/Customer/Inquiries" asp-route-carId="@car.CarId" class="btn btn-outline-primary">Inquire</a>
+                        <a asp-page="/Customer/TestDrives" asp-route-carId="@car.CarId" class="btn btn-primary dd-wide-action">Book test drive</a>
+                    </div>
+                </div>
+            </article>
         }
     </div>
-</div>
+}
+else
+{
+    <div class="dd-empty-state"><h3>No cars available right now</h3><p>Please check the showroom again later.</p></div>
+}
 
-<div class="row">
-    <div class="col-12">
-        <h2>Recent Inquiries</h2>
-        @if (Model.RecentInquiries.Any())
-        {
-            <div class="table-responsive">
-                <table class="table table-striped">
-                    <thead>
-                        <tr>
-                            <th>Date</th>
-                            <th>Car</th>
-                            <th>Status</th>
-                            <th>Reply</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var inquiry in Model.RecentInquiries)
-                        {
-                            <tr>
-                                <td>@inquiry.Date.ToString("yyyy-MM-dd")</td>
-                                <td>@inquiry.Car</td>
-                                <td><span class="badge bg-info">@inquiry.Status</span></td>
-                                <td>@(inquiry.Reply ?? "No reply yet")</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        }
-        else
-        {
-            <div class="alert alert-info">
-                <p>No inquiries yet. <a asp-page="/Customer/Inquiries">Create your first inquiry</a>.</p>
-            </div>
-        }
-    </div>
-</div>
+@functions {
+    private string GetCarImage(string? carName)
+    {
+        var model = (carName ?? "").ToLowerInvariant();
+
+        // Existing Drive Deal showroom photos.
+        if (model.Contains("corolla")) return "/images/cars/car-0.webp";
+        if (model.Contains("compass")) return "/images/cars/car-1.webp";
+        if (model.Contains("elantra")) return "/images/cars/car-2.webp";
+        if (model.Contains("301") || model.Contains("peugeot")) return "/images/cars/car-3.webp";
+        if (model.Contains("escape")) return "/images/cars/car-4.webp";
+        if (model.Contains("yaris")) return "/images/cars/car-5.webp";
+
+        // Model-specific photos added for the rest of the seeded inventory.
+        if (model.Contains("rav4")) return "/images/cars/toyota-rav4.webp";
+        if (model.Contains("civic")) return "/images/cars/honda-civic.webp";
+        if (model.Contains("cr-v") || model.Contains("crv")) return "/images/cars/honda-cr-v.webp";
+        if (model.Contains("focus")) return "/images/cars/ford-focus.webp";
+        if (model.Contains("ranger")) return "/images/cars/ford-ranger.webp";
+        if (model.Contains("cx-5") || model.Contains("cx5")) return "/images/cars/mazda-cx5.webp";
+        if (model.Contains("mazda3")) return "/images/cars/mazda3.webp";
+        if (model.Contains("tucson")) return "/images/cars/hyundai-tucson.webp";
+        if (model.Contains("sentra")) return "/images/cars/nissan-sentra.webp";
+        if (model.Contains("qashqai")) return "/images/cars/nissan-qashqai.webp";
+        if (model.Contains("320i")) return "/images/cars/bmw-320i.webp";
+        if (model.Contains("c200")) return "/images/cars/mercedes-c200.webp";
+        if (model.Contains("cerato")) return "/images/cars/kia-cerato.webp";
+        if (model.Contains("sportage")) return "/images/cars/kia-sportage.webp";
+        if (model.Contains("picanto")) return "/images/cars/kia-picanto.webp";
+        if (model.Contains("cruze")) return "/images/cars/chevrolet-cruze.webp";
+
+        // The final eight catalog models use their direct image-host URLs.
+        // These load in the browser and therefore require an internet connection.
+        if (model.Contains("golf")) return "https://s1.cdn.autoevolution.com/images/news/gallery/photo-comparison-volkswagen-golf-is-the-8th-gen-identical-to-the-old-one_59.jpg";
+        if (model.Contains("tiguan")) return "https://platform.cstatic-images.com/in/v2/stock_photos/cd32fe5d-9d41-4f5b-91cf-4f6b157a6317/25f37c76-273b-47c5-8f4f-4564b222bffb.png";
+        if (model.Contains("a4")) return "https://carimages.d2cmedia.ca/newcarimages/en/cb69848694a5028/Audi/A4/2020/640/411733-UFJPR1JFU1NJVg/white/front45.png";
+        if (model.Contains("duster")) return "https://ymimg1.b8cdn.com/uploads/car_model/5319/pictures/4814856/2019_Renault_Duster.jpg";
+        if (model.Contains("swift")) return "https://247.checkoutstore.co.uk/cars.checkoutstore.co.uk/variants/653/44.webp";
+        if (model.Contains("octavia")) return "https://www.autocar.co.uk/sites/autocar.co.uk/files/styles/gallery_slide/public/images/car-reviews/first-drives/legacy/93-skoda-octavia-hatch-2020-studio-front.jpg?itok=aJqTVSsm";
+        if (model.Contains("outlander")) return "https://platform.cstatic-images.com/in/v2/stock_photos/9e8f6e45-b2bd-4db7-b983-4713b5239cc8/4d6d811d-b394-452c-878d-a287c86b7adc.png";
+        if (model.Contains("tipo")) return "https://ymimg1.b8cdn.com/resized/car_model/5796/logo/spotlight_web_fiat-tipo-sedan.png";
+
+        return "/images/cars/car-0.webp";
+    }
+
+    private string GetStatusClass(string status) => status switch
+    {
+        "Replied" or "Confirmed" or "Completed" or "Available" => "dd-status-success",
+        "Pending" or "Unassigned" or "Reserved" => "dd-status-warning",
+        "Declined" or "Cancelled" => "dd-status-danger",
+        "Assigned" => "dd-status-info",
+        _ => "dd-status-muted"
+    };
+}
