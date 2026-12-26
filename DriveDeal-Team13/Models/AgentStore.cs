@@ -4,7 +4,7 @@ using Microsoft.Data.SqlClient;
 
 namespace DriveDeal_Team13.Models;
 
-public sealed record AgentInquiry(int Id, string Sender, string Message, string? Reply, DateTime Date, string Status, string Car);
+public sealed record AgentInquiry(int Id, string Sender, string Message, string? Reply, DateTime Date, string Status, string Car, string AdminName);
 public sealed record AgentDrive(int Id, string Customer, string Car, DateTime Date, TimeSpan Time, string Status);
 public sealed record AgentSale(int Id, DateTime Date, string Customer, string Car, decimal Price, string PaymentType, string Status, decimal Paid, DateTime? ReservationExpiry = null)
 {
@@ -48,9 +48,11 @@ public sealed class AgentStore
         const string sql = """
             SELECT i.Inquiry_ID, COALESCE(NULLIF(LTRIM(RTRIM(CONCAT(u.First_Name,' ',u.Last_Name))),''), g.Guest_Name, 'Guest') AS Sender,
                    CONVERT(VARCHAR(MAX),i.Message) AS Message, CONVERT(VARCHAR(MAX),ir.Reply) AS Reply,
-                   i.Date_Sent, i.Status, CASE WHEN c.Car_ID IS NULL THEN 'General inquiry' ELSE CONCAT(cm.Model_Name,' #',c.Car_ID) END AS Car
+                   i.Date_Sent, i.Status, CASE WHEN c.Car_ID IS NULL THEN 'General inquiry' ELSE CONCAT(cm.Model_Name,' #',c.Car_ID) END AS Car,
+                   CONCAT(a.First_Name,' ',a.Last_Name) AS AdminName
             FROM dbo.Inquiry i
             JOIN dbo.Inquiry_Assignment ia ON ia.Inquiry_ID=i.Inquiry_ID
+            JOIN dbo.Users a ON a.User_ID=ia.Admin_Id
             LEFT JOIN dbo.Inquiry_Reply ir ON ir.Inquiry_ID=i.Inquiry_ID
             LEFT JOIN dbo.Guest g ON g.Guest_ID=i.Guest_ID
             LEFT JOIN dbo.Users u ON u.User_ID=i.Customer_ID
@@ -67,7 +69,7 @@ public sealed class AgentStore
         using var reader = command.ExecuteReader();
         while (reader.Read())
         {
-            rows.Add(new AgentInquiry(reader.GetInt32(0), reader.GetString(1), reader.GetString(2), reader.IsDBNull(3) ? "" : reader.GetString(3), reader.GetDateTime(4), reader.GetString(5), reader.GetString(6)));
+            rows.Add(new AgentInquiry(reader.GetInt32(0), reader.GetString(1), reader.GetString(2), reader.IsDBNull(3) ? "" : reader.GetString(3), reader.GetDateTime(4), reader.GetString(5), reader.GetString(6), reader.GetString(7)));
         }
         return rows;
     }

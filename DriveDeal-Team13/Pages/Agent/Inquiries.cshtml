@@ -43,6 +43,7 @@
                         <span class="badge agent-status" data-status="@item.Status">@item.Status</span>
                     </div>
                     <p class="small text-secondary">@item.Car · @item.Date.ToString("dd MMM yyyy")</p>
+                    <p class="small text-secondary">Assigned by: @item.AdminName</p>
                     <p class="mb-3">@item.Message</p>
                     @if (item.Status == "Assigned")
                     {
