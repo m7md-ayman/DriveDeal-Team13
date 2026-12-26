@@ -178,8 +178,9 @@ public class ProfileModel : PageModel
                    adm.First_Name AS Admin_First, adm.Last_Name AS Admin_Last
             FROM dbo.Customer c
             JOIN dbo.Users u ON u.User_ID = c.Customer_ID
-            LEFT JOIN dbo.Users sa ON sa.User_ID = c.Assigned_Agent_ID
-            LEFT JOIN dbo.Users adm ON adm.User_ID = c.Assigned_Admin_ID
+            LEFT JOIN dbo.Customer_Assignment ca ON ca.Customer_ID = c.Customer_ID
+            LEFT JOIN dbo.Users sa ON sa.User_ID = ca.Agent_ID
+            LEFT JOIN dbo.Users adm ON adm.User_ID = c.Created_By_User_ID
             WHERE c.Customer_ID = @CustomerId AND u.Account_Status = 'Active'";
 
         await using var profileCommand = new SqlCommand(profileSql, connection);

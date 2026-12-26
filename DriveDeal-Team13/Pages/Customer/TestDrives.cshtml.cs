@@ -120,7 +120,14 @@ public class TestDrivesModel : PageModel
 
             const string insertSql = @"
                 INSERT INTO dbo.Test_Drive (Test_Drive_ID, Test_Date, Test_Time, Status, Customer_ID, Car_ID, Agent_ID)
-                VALUES (@Id, @Date, @Time, @Status, @CustomerId, @CarId, NULL)";
+                VALUES (@Id, @Date, @Time, @Status, @CustomerId, @CarId,
+                    COALESCE(
+                        (SELECT ca.Agent_ID FROM dbo.Customer_Assignment ca
+                         JOIN dbo.Users u ON u.User_ID = ca.Agent_ID
+                         WHERE ca.Customer_ID = @CustomerId AND u.Account_Status = 'Active'),
+                        (SELECT TOP (1) sa.Agent_ID FROM dbo.Sales_Agent sa
+                         JOIN dbo.Users u ON u.User_ID = sa.Agent_ID
+                         WHERE u.Account_Status = 'Active' ORDER BY sa.Agent_ID)))";
 
             await using (var insertCmd = new SqlCommand(insertSql, conn))
             {
