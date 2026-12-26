@@ -1,190 +1,219 @@
+// Import necessary namespaces for data handling, globalization, and SQL operations
 using System.Data;
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 
 namespace DriveDeal_Team13.Models;
 
+// Data record for admin dashboard information containing key metrics and statistics
 public sealed record AdminDashboardData(
-    int TotalCustomers,
-    int ActiveCustomers,
-    int TotalAgents,
-    int ActiveAgents,
-    int AvailableCars,
-    int ReservedCars,
-    int SoldCars,
-    int TotalBrands,
-    int TotalModels,
-    int UnassignedInquiries,
-    int AssignedInquiries,
-    int RepliedInquiries,
-    int PendingTestDrives,
-    int ActiveReservations,
-    decimal TotalSalesRevenue,
-    string ChartData,
-    IReadOnlyList<AdminInquiryRow> RecentUnassignedInquiries,
-    IReadOnlyList<AdminSaleRow> RecentSales);
+    int TotalCustomers,           // Total number of customers in the system
+    int ActiveCustomers,         // Number of customers with active accounts
+    int TotalAgents,             // Total number of sales agents
+    int ActiveAgents,           // Number of active sales agents
+    int AvailableCars,         // Number of cars available for sale
+    int ReservedCars,           // Number of cars under reservation
+    int SoldCars,              // Number of cars sold
+    int TotalBrands,           // Total number of car brands
+    int TotalModels,           // Total number of car models
+    int UnassignedInquiries,   // Number of inquiries not yet assigned to agents
+    int AssignedInquiries,     // Number of inquiries assigned to agents
+    int RepliedInquiries,      // Number of inquiries that have been replied to
+    int PendingTestDrives,     // Number of scheduled test drives pending confirmation
+    int ActiveReservations,   // Number of active sale reservations
+    decimal TotalSalesRevenue, // Total revenue from completed sales
+    string ChartData,         // JSON data for dashboard charts
+    IReadOnlyList<AdminInquiryRow> RecentUnassignedInquiries, // List of recent unassigned inquiries
+    IReadOnlyList<AdminSaleRow> RecentSales);                 // List of recent sales
 
+// Data record for customer information displayed in admin interface
 public sealed record AdminCustomerRow(
-    int Id,
-    string Username,
-    string FirstName,
-    string LastName,
-    string Email,
-    string Phone,
-    string Status,
-    int AssignedAgentId,
-    string AssignedAgentName,
-    int AssignedAdminId,
-    string AssignedAdminName)
+    int Id,                    // Customer's unique identifier
+    string Username,          // Customer's username for login
+    string FirstName,         // Customer's first name
+    string LastName,          // Customer's last name
+    string Email,             // Customer's email address
+    string Phone,             // Customer's phone number
+    string Status,            // Account status (Active, Suspended, etc.)
+    int AssignedAgentId,      // ID of assigned sales agent
+    string AssignedAgentName, // Name of assigned sales agent
+    int AssignedAdminId,      // ID of admin who created the customer
+    string AssignedAdminName) // Name of admin who created the customer
 {
+    // Computed property to get full name by combining first and last names
     public string FullName => $"{FirstName} {LastName}".Trim();
 }
 
+// Data record for sales agent information displayed in admin interface
 public sealed record AdminAgentRow(
-    int Id,
-    string Username,
-    string FirstName,
-    string LastName,
-    string Email,
-    string Phone,
-    string Status,
-    DateTime HireDate,
-    decimal CommissionRate,
-    string CreatedBy,
-    int CustomerCount,
-    int SaleCount)
+    int Id,                   // Agent's unique identifier
+    string Username,         // Agent's username for login
+    string FirstName,        // Agent's first name
+    string LastName,         // Agent's last name
+    string Email,            // Agent's email address
+    string Phone,            // Agent's phone number
+    string Status,           // Account status (Active, Suspended, etc.)
+    DateTime HireDate,       // Date when the agent was hired
+    decimal CommissionRate,  // Commission percentage for the agent
+    string CreatedBy,        // Name of admin who created the agent
+    int CustomerCount,      // Number of customers assigned to this agent
+    int SaleCount)          // Number of sales made by this agent
 {
+    // Computed property to get full name by combining first and last names
     public string FullName => $"{FirstName} {LastName}".Trim();
 }
 
+// Simple option record for dropdown lists and selections
 public sealed record AdminOption(int Id, string Label);
 
+// Data record for car brand information
 public sealed record AdminBrandRow(int Id, string Name, string AddedBy, int ModelCount, int CarCount);
 
+// Data record for car model information
 public sealed record AdminCarModelRow(
-    int Id,
-    string Name,
-    string BodyType,
-    string FuelType,
-    int BrandId,
-    string BrandName,
-    string AddedBy,
-    int CarCount);
+    int Id,          // Model's unique identifier
+    string Name,     // Model name
+    string BodyType, // Body type (e.g., Sedan, SUV, Hatchback)
+    string FuelType, // Fuel type (e.g., Gasoline, Diesel, Electric)
+    int BrandId,     // ID of the brand this model belongs to
+    string BrandName, // Name of the brand this model belongs to
+    string AddedBy,  // Name of admin who added this model
+    int CarCount);   // Number of cars of this model
 
+// Data record for car information
 public sealed record AdminCarRow(
-    int Id,
-    string ChassisNumber,
-    string PlateNumber,
-    int ManufacturingYear,
-    string Transmission,
-    string Status,
-    string Color,
-    decimal AskingPrice,
-    int Mileage,
-    int ModelId,
-    string ModelName,
-    int BrandId,
-    string BrandName,
-    string AddedBy,
-    int InspectionCount)
+    int Id,              // Car's unique identifier
+    string ChassisNumber, // Car's chassis number
+    string PlateNumber,   // Car's license plate number
+    int ManufacturingYear, // Manufacturing year
+    string Transmission,  // Transmission type (Automatic, Manual)
+    string Status,       // Current status (Available, Reserved, Sold)
+    string Color,        // Car color
+    decimal AskingPrice, // Asking price for the car
+    int Mileage,        // Car's mileage in kilometers
+    int ModelId,        // ID of the car model
+    string ModelName,   // Name of the car model
+    int BrandId,        // ID of the car brand
+    string BrandName,   // Name of the car brand
+    string AddedBy,     // Name of admin who added this car
+    int InspectionCount) // Number of inspections performed on this car
 {
+    // Computed property to get display title combining year, brand, and model
     public string DisplayTitle => $"{ManufacturingYear} {BrandName} {ModelName}".Trim();
 }
 
+// Data record for car inspection items
 public sealed record AdminInspectionItemRow(
-    int CarId,
-    int ItemNumber,
-    string PartChecked,
-    string ItemCondition,
-    string Notes,
-    string InspectedBy);
+    int CarId,          // ID of the car being inspected
+    int ItemNumber,    // Sequential number of the inspection item
+    string PartChecked, // Name of the part being checked
+    string ItemCondition, // Condition of the part (Good, Needs Repair, etc.)
+    string Notes,       // Additional notes about the inspection
+    string InspectedBy); // Name of person who performed the inspection
 
+// Data record for customer inquiries
 public sealed record AdminInquiryRow(
-    int Id,
-    string SenderName,
-    string SenderEmail,
-    string SenderType,
-    string CarLabel,
-    string Message,
-    string? Reply,
-    DateTime DateSent,
-    string Status,
-    int? AgentId,
-    string AgentName,
-    string AssignedByAdmin);
+    int Id,              // Inquiry's unique identifier
+    string SenderName,  // Name of the person who sent the inquiry
+    string SenderEmail,  // Email of the person who sent the inquiry
+    string SenderType,   // Type of sender (Customer, Guest)
+    string CarLabel,    // Label of the car inquired about (or "General inquiry")
+    string Message,      // The inquiry message content
+    string? Reply,      // Admin's reply to the inquiry (nullable)
+    DateTime DateSent,   // Date when the inquiry was sent
+    string Status,      // Current status (Unassigned, Assigned, Replied)
+    int? AgentId,       // ID of assigned agent (nullable)
+    string AgentName,   // Name of assigned agent
+    string AssignedByAdmin); // Name of admin who assigned the inquiry
 
+// Data record for sale payments
 public sealed record AdminSalePaymentRow(
-    int PaymentId,
-    int SaleId,
-    string Purpose,
-    decimal Amount,
-    DateTime? PaymentDate,
-    DateTime? DueDate,
-    string Status);
+    int PaymentId,      // Payment's unique identifier
+    int SaleId,         // ID of the sale this payment belongs to
+    string Purpose,     // Purpose of the payment (Down payment, Installment, etc.)
+    decimal Amount,     // Payment amount
+    DateTime? PaymentDate, // Date when payment was made (nullable)
+    DateTime? DueDate,  // Due date for the payment (nullable)
+    string Status);     // Payment status (Paid, Pending, Overdue)
 
+// Data record for sales information
 public sealed record AdminSaleRow(
-    int Id,
-    DateTime SaleDate,
-    string Vehicle,
-    string ChassisNumber,
-    string CustomerName,
-    int AgentId,
-    string AgentName,
-    decimal FinalPrice,
-    string PaymentType,
-    DateTime? ReservationExpiry,
-    string Status,
-    decimal PaidAmount)
+    int Id,                     // Sale's unique identifier
+    DateTime SaleDate,         // Date when the sale was completed
+    string Vehicle,            // Vehicle description (Year Brand Model)
+    string ChassisNumber,      // Car's chassis number
+    string CustomerName,       // Name of the customer who made the purchase
+    int AgentId,              // ID of the sales agent who made the sale
+    string AgentName,         // Name of the sales agent who made the sale
+    decimal FinalPrice,        // Final sale price
+    string PaymentType,       // Payment method (Cash, Installment)
+    DateTime? ReservationExpiry, // Expiry date for reservation (nullable)
+    string Status,             // Sale status (Completed, Active, Reserved)
+    decimal PaidAmount)       // Amount already paid by the customer
 {
+    // Computed property to calculate remaining balance
     public decimal Balance => Math.Max(0, FinalPrice - PaidAmount);
+    // Computed property to get formatted date label
     public string DateLabel => SaleDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
 }
 
+// Data record for admin profile information
 public sealed record AdminProfileData(
-    int AdminId,
-    string Username,
-    string FirstName,
-    string LastName,
-    string Email,
-    string Phone,
-    string AccountStatus,
-    int OwnerId,
-    string OwnerName);
+    int AdminId,        // Admin's unique identifier
+    string Username,    // Admin's username for login
+    string FirstName,   // Admin's first name
+    string LastName,    // Admin's last name
+    string Email,      // Admin's email address
+    string Phone,      // Admin's phone number
+    string AccountStatus, // Account status (Active, Suspended, etc.)
+    int OwnerId,       // ID of the owner this admin reports to
+    string OwnerName); // Name of the owner this admin reports to
 
+// Main class for admin operations and database interactions
 public sealed class AdminStore(IConfiguration config)
 {
+    // Connection string for database connection, retrieved from configuration
     private readonly string _connectionString = config.GetConnectionString("DefaultConnection")
         ?? throw new InvalidOperationException("Missing DefaultConnection in appsettings.");
 
+    // Method to create a new SQL connection using the connection string
     private SqlConnection CreateConnection() => new(_connectionString);
 
+    // Helper method to safely read string values from SQLDataReader, handling DBNull
     private static string Text(SqlDataReader r, string col) =>
         r[col] == DBNull.Value ? "" : Convert.ToString(r[col], CultureInfo.InvariantCulture) ?? "";
 
+    // Helper method to safely read integer values from SQLDataReader, handling DBNull
     private static int Int(SqlDataReader r, string col) =>
         r[col] == DBNull.Value ? 0 : Convert.ToInt32(r[col], CultureInfo.InvariantCulture);
 
+    // Helper method to safely read nullable integer values from SQLDataReader, handling DBNull
     private static int? NullableInt(SqlDataReader r, string col) =>
         r[col] == DBNull.Value ? null : Convert.ToInt32(r[col], CultureInfo.InvariantCulture);
 
+    // Helper method to safely read decimal values from SQLDataReader, handling DBNull
     private static decimal Money(SqlDataReader r, string col) =>
         r[col] == DBNull.Value ? 0m : Convert.ToDecimal(r[col], CultureInfo.InvariantCulture);
 
+    // Helper method to safely read nullable DateTime values from SQLDataReader, handling DBNull
     private static DateTime? NullableDate(SqlDataReader r, string col) =>
         r[col] == DBNull.Value ? null : r.GetDateTime(r.GetOrdinal(col));
 
+    // Async method to execute a SQL query and return a single integer result
     private static async Task<int> ScalarIntAsync(SqlConnection conn, string sql, CancellationToken ct)
     {
         await using var cmd = new SqlCommand(sql, conn);
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture);
     }
 
+    // Async method to execute a SQL query and return a single decimal result
     private static async Task<decimal> ScalarDecimalAsync(SqlConnection conn, string sql, CancellationToken ct)
     {
         await using var cmd = new SqlCommand(sql, conn);
         return Convert.ToDecimal(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture);
     }
 
+    // Async method to get the next available ID for a database table with locking to prevent race conditions
     private static async Task<int> NextIdAsync(SqlConnection conn, SqlTransaction tx, string table, string key, CancellationToken ct)
     {
         // table and key are fixed literals provided by this class only.

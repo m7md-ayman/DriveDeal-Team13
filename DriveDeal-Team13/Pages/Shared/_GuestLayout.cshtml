@@ -1,0 +1,64 @@
+@{
+    var path = Context.Request.Path.Value?.ToLowerInvariant() ?? "";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] - DriveDeal</title>
+    <link rel="icon" type="image/png" href="~/images/favicon.png" asp-append-version="true" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/customer-guest.css" asp-append-version="true" />
+</head>
+<body class="dd-guest">
+    <header class="dd-topbar">
+        <div class="dd-topbar-inner">
+            <a class="dd-brand" href="/" aria-label="DriveDeal home">
+                <span class="dd-brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.5 5.5 9a2 2 0 0 1 1.9-1.4h9.2A2 2 0 0 1 18.5 9l1.5 5.5v4h-2v-2H6v2H4z"/><path d="M5 13h14M7.5 16h.01M16.5 16h.01"/><path d="M8 7.5 9 5h6l1 2.5"/></svg>
+                </span>
+                <span>Drive<em>Deal</em></span>
+            </a>
+            <nav class="dd-main-nav" aria-label="Guest navigation">
+                <a class="@(path == "/" || path.Contains("/index") ? "active" : "")" href="/">Home</a>
+                <a class="@(path.Contains("browsecars") || path.Contains("cardetails") ? "active" : "")" asp-page="/Guest/BrowseCars">Browse Cars</a>
+                <a class="@(path.Contains("inquiry") ? "active" : "")" asp-page="/Guest/Inquiry">Send Inquiry</a>
+            </nav>
+            <div class="dd-topbar-actions">
+                <a class="dd-header-link" asp-page="/Login">Log in</a>
+                <a class="btn btn-primary btn-sm px-3" asp-page="/SignUp">Sign up <span aria-hidden="true">→</span></a>
+            </div>
+        </div>
+    </header>
+    <main class="dd-guest-main">
+        @RenderBody()
+    </main>
+    <footer class="dd-footer">
+        <div class="dd-footer-inner">
+            <div class="dd-footer-brand">
+                <a class="dd-brand text-white" href="/">
+                    <span class="dd-brand-mark" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.5 5.5 9a2 2 0 0 1 1.9-1.4h9.2A2 2 0 0 1 18.5 9l1.5 5.5v4h-2v-2H6v2H4z"/><path d="M5 13h14M7.5 16h.01M16.5 16h.01"/><path d="M8 7.5 9 5h6l1 2.5"/></svg>
+                    </span>
+                    <span>Drive<em>Deal</em></span>
+                </a>
+                <p>A clearer way to explore inspected vehicles, compare details, and take the next step with confidence.</p>
+            </div>
+            <div>
+                <h3>Explore</h3>
+                <a asp-page="/Guest/BrowseCars">Browse cars</a>
+                <a asp-page="/Guest/Inquiry">Send an inquiry</a>
+            </div>
+            <div>
+                <h3>Your next step</h3>
+                <a asp-page="/Login">Log in to your account</a>
+                <a asp-page="/SignUp">Create an account</a>
+            </div>
+        </div>
+        <div class="dd-footer-bottom">© @DateTime.Now.Year DriveDeal. All rights reserved.</div>
+    </footer>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

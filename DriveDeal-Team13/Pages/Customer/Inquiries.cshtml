@@ -1,27 +1,113 @@
-﻿@page
+@page
 @model DriveDeal_Team13.Pages.Customer.InquiriesModel
 @{
     ViewData["Title"] = "My Inquiries";
     Layout = "_CustomerLayout";
+    var currentInquiry = Model.Inquiries.FirstOrDefault();
 }
 
-<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
-    <h1 class="h2">My Inquiries</h1>
-    <div class="btn-toolbar mb-2 mb-md-0">
-        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newInquiryModal">
-            New Inquiry
-        </button>
+<div class="dd-page-heading">
+    <div class="dd-page-heading-copy">
+        <p class="dd-breadcrumb">Customer workspace <span>/</span> My inquiries</p>
+        <p class="dd-kicker">Customer workspace</p>
+        <h1>My inquiries</h1>
+        <p>Read replies and keep every vehicle conversation in one place.</p>
     </div>
+    <button type="button" class="btn btn-primary px-3" data-bs-toggle="modal" data-bs-target="#newInquiryModal">＋ New inquiry</button>
 </div>
 
+@if (Model.Inquiries.Any())
+{
+    <section class="dd-panel dd-inquiry-workspace">
+        <aside class="dd-inquiry-sidebar">
+            <div class="dd-inquiry-tools">
+                <input type="search" class="form-control" id="inquirySearch" placeholder="Search conversations..." aria-label="Search conversations" />
+                <select class="form-select" id="inquiryStatusFilter" aria-label="Filter inquiries by status">
+                    <option value="all">All statuses</option>
+                    <option value="pending">Pending</option>
+                    <option value="unassigned">Unassigned</option>
+                    <option value="assigned">Assigned</option>
+                    <option value="replied">Replied</option>
+                    <option value="closed">Closed</option>
+                </select>
+            </div>
+            <div class="dd-inquiry-list" id="inquiryList">
+                @foreach (var inquiry in Model.Inquiries)
+                {
+                    <button type="button"
+                            class="dd-inquiry-select @(inquiry.InquiryId == currentInquiry!.InquiryId ? "active" : "")"
+                            data-inquiry-select
+                            data-inquiry-id="@inquiry.InquiryId"
+                            data-inquiry-car="@inquiry.Car"
+                            data-inquiry-image="@GetInquiryCarImage(inquiry.Car)"
+                            data-inquiry-date="@inquiry.Date.ToString("MMM dd, yyyy")"
+                            data-inquiry-message="@inquiry.Message"
+                            data-inquiry-reply="@(inquiry.Reply ?? "")"
+                            data-inquiry-status="@inquiry.Status"
+                            data-status-class="@GetStatusClass(inquiry.Status)">
+                        <span class="d-flex justify-content-between align-items-center gap-2">
+                            <strong>@inquiry.Car</strong>
+                            @if (inquiry.InquiryId == currentInquiry!.InquiryId)
+                            {
+                                <span class="badge text-bg-primary">Latest</span>
+                            }
+                        </span>
+                        <small class="d-flex justify-content-between align-items-center gap-2">
+                            <span>@inquiry.Date.ToString("MMM dd, yyyy")</span>
+                            <span class="dd-status @GetStatusClass(inquiry.Status)">@inquiry.Status</span>
+                        </small>
+                        <small class="text-truncate">@inquiry.Message</small>
+                    </button>
+                }
+            </div>
+            <p class="small text-secondary px-3 py-2 mb-0" id="noInquiryMatches" hidden>No inquiries match your search.</p>
+        </aside>
+        <div class="dd-inquiry-detail" aria-live="polite">
+            <div class="d-flex align-items-start justify-content-between gap-3 flex-wrap">
+                <div>
+                    <h2 id="selectedInquiryCar">@(currentInquiry!.Car)</h2>
+                    <p class="dd-inquiry-detail-meta" id="selectedInquiryDate">@(currentInquiry!.Date.ToString("MMM dd, yyyy"))</p>
+                </div>
+                <span id="selectedInquiryStatus" class="dd-status @GetStatusClass(currentInquiry!.Status)">@(currentInquiry!.Status)</span>
+            </div>
+            <div class="dd-inquiry-car-preview" id="selectedInquiryVehicle" hidden="@(string.IsNullOrWhiteSpace(GetInquiryCarImage(currentInquiry!.Car)))">
+                <img id="selectedInquiryVehicleImage" src="@(string.IsNullOrWhiteSpace(GetInquiryCarImage(currentInquiry!.Car)) ? "/images/cars/car-0.webp" : GetInquiryCarImage(currentInquiry.Car))" alt="@currentInquiry!.Car" />
+                <div>
+                    <strong id="selectedInquiryVehicleName">@currentInquiry!.Car</strong>
+                    <small>Showroom vehicle</small>
+                </div>
+            </div>
+            <div class="dd-message-bubble">
+                <p class="dd-message-label">Your message</p>
+                <p id="selectedInquiryMessage" class="mb-0">@(currentInquiry!.Message)</p>
+            </div>
+            <div class="dd-message-bubble reply">
+                <p class="dd-message-label">DriveDeal team</p>
+                <p id="selectedInquiryReply" class="mb-0">@(string.IsNullOrWhiteSpace(currentInquiry!.Reply) ? "No reply yet. We will show the team's response here when it is available." : currentInquiry!.Reply)</p>
+            </div>
+        </div>
+    </section>
+}
+else
+{
+    <div class="dd-empty-state">
+        <h3>No inquiries yet</h3>
+        <p>You have not contacted the showroom yet. Create your first inquiry to start a conversation.</p>
+        <button type="button" class="btn btn-primary mt-3" data-bs-toggle="modal" data-bs-target="#newInquiryModal">Create an inquiry</button>
+    </div>
+}
+
 <div class="modal fade" id="newInquiryModal" tabindex="-1" aria-labelledby="newInquiryModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="newInquiryModalLabel">New Inquiry</h5>
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header px-4 pt-4 border-0">
+                <div>
+                    <p class="dd-kicker mb-1">New conversation</p>
+                    <h5 class="modal-title fw-bold" id="newInquiryModalLabel">Send an inquiry</h5>
+                </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body">
+            <div class="modal-body px-4 pb-4">
                 <form method="post" asp-page-handler="NewInquiry">
                     <div class="mb-3">
                         <label asp-for="NewInquiry.CarId" class="form-label">Car (optional)</label>
@@ -38,63 +124,8 @@
                         <textarea asp-for="NewInquiry.Message" class="form-control" rows="4" required placeholder="What would you like to know?"></textarea>
                         <span asp-validation-for="NewInquiry.Message" class="text-danger small"></span>
                     </div>
-                    <button type="submit" class="btn btn-primary">Submit Inquiry</button>
+                    <button type="submit" class="btn btn-primary w-100">Submit inquiry</button>
                 </form>
-            </div>
-        </div>
-    </div>
-</div>
-
-@if (Model.Inquiries.Any())
-{
-    <div class="table-responsive">
-        <table class="table table-striped">
-            <thead>
-                <tr>
-                    <th>Date</th>
-                    <th>Car</th>
-                    <th>Message</th>
-                    <th>Status</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var inquiry in Model.Inquiries)
-                {
-                    <tr>
-                        <td>@inquiry.Date.ToString("yyyy-MM-dd")</td>
-                        <td>@inquiry.Car</td>
-                        <td>@(inquiry.Message.Length > 50 ? inquiry.Message.Substring(0, 50) + "..." : inquiry.Message)</td>
-                        <td><span class="badge bg-@GetStatusBadgeClass(inquiry.Status)">@inquiry.Status</span></td>
-                        <td>
-                            <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#viewInquiryModal"
-                                    data-inquiry-id="@inquiry.InquiryId" data-inquiry-message="@inquiry.Message" data-inquiry-reply="@inquiry.Reply">
-                                View
-                            </button>
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    </div>
-}
-else
-{
-    <div class="alert alert-info">
-        <h4>No inquiries yet</h4>
-        <p>You haven't made any inquiries yet. Click "New Inquiry" to create your first inquiry.</p>
-    </div>
-}
-
-<div class="modal fade" id="viewInquiryModal" tabindex="-1" aria-labelledby="viewInquiryModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="viewInquiryModalLabel">Inquiry Details</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <div id="inquiryDetails"></div>
             </div>
         </div>
     </div>
@@ -105,34 +136,106 @@ else
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            const viewInquiryModal = document.getElementById('viewInquiryModal');
-            viewInquiryModal.addEventListener('show.bs.modal', function (event) {
-                const button = event.relatedTarget;
-                const message = button.getAttribute('data-inquiry-message');
-                const reply = button.getAttribute('data-inquiry-reply');
-                const modalBody = viewInquiryModal.querySelector('#inquiryDetails');
-                modalBody.innerHTML = `
-                    <h6>Message:</h6>
-                    <p>${message}</p>
-                    <h6>Reply:</h6>
-                    <p>${reply || 'No reply yet'}</p>
-                `;
-            });
+            const items = Array.from(document.querySelectorAll('[data-inquiry-select]'));
+            if (items.length === 0) return;
+            const search = document.getElementById('inquirySearch');
+            const statusFilter = document.getElementById('inquiryStatusFilter');
+            const noMatches = document.getElementById('noInquiryMatches');
+            const selectedCar = document.getElementById('selectedInquiryCar');
+            const selectedDate = document.getElementById('selectedInquiryDate');
+            const selectedStatus = document.getElementById('selectedInquiryStatus');
+            const selectedVehicle = document.getElementById('selectedInquiryVehicle');
+            const selectedVehicleImage = document.getElementById('selectedInquiryVehicleImage');
+            const selectedVehicleName = document.getElementById('selectedInquiryVehicleName');
+            const selectedMessage = document.getElementById('selectedInquiryMessage');
+            const selectedReply = document.getElementById('selectedInquiryReply');
+
+            function selectInquiry(item) {
+                items.forEach(function (entry) { entry.classList.toggle('active', entry === item); });
+                selectedCar.textContent = item.dataset.inquiryCar || 'General inquiry';
+                const imageUrl = item.dataset.inquiryImage || '';
+                selectedVehicle.hidden = !imageUrl;
+                if (imageUrl) {
+                    selectedVehicleImage.src = imageUrl;
+                    selectedVehicleImage.alt = item.dataset.inquiryCar || 'Showroom vehicle';
+                    selectedVehicleName.textContent = item.dataset.inquiryCar || 'Showroom vehicle';
+                }
+                selectedDate.textContent = item.dataset.inquiryDate || '';
+                selectedMessage.textContent = item.dataset.inquiryMessage || '';
+                selectedReply.textContent = item.dataset.inquiryReply || 'No reply yet. We will show the team\'s response here when it is available.';
+                selectedStatus.textContent = item.dataset.inquiryStatus || '';
+                selectedStatus.className = 'dd-status ' + (item.dataset.statusClass || 'dd-status-muted');
+            }
+
+            function filterInquiries() {
+                const query = (search.value || '').trim().toLowerCase();
+                const status = (statusFilter.value || 'all').toLowerCase();
+                let visibleCount = 0;
+                items.forEach(function (item) {
+                    const matchesText = (item.textContent || '').toLowerCase().includes(query);
+                    const matchesStatus = status === 'all' || (item.dataset.inquiryStatus || '').toLowerCase() === status;
+                    const visible = matchesText && matchesStatus;
+                    item.hidden = !visible;
+                    if (visible) visibleCount++;
+                });
+                noMatches.hidden = visibleCount > 0;
+                if (visibleCount > 0 && !items.some(function (item) { return !item.hidden && item.classList.contains('active'); })) {
+                    selectInquiry(items.find(function (item) { return !item.hidden; }));
+                }
+            }
+
+            items.forEach(function (item) { item.addEventListener('click', function () { selectInquiry(item); }); });
+            search.addEventListener('input', filterInquiries);
+            statusFilter.addEventListener('change', filterInquiries);
         });
     </script>
 }
 
 @functions {
-    private string GetStatusBadgeClass(string status)
+    private string GetInquiryCarImage(string? carName)
     {
-        return status switch
-        {
-            "Pending" => "warning",
-            "Unassigned" => "warning",
-            "Assigned" => "info",
-            "Replied" => "success",
-            "Closed" => "secondary",
-            _ => "secondary"
-        };
+        var model = (carName ?? "").ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(model) || model.Contains("general")) return "";
+
+        if (model.Contains("corolla")) return "/images/cars/car-0.webp";
+        if (model.Contains("compass")) return "/images/cars/car-1.webp";
+        if (model.Contains("elantra")) return "/images/cars/car-2.webp";
+        if (model.Contains("301") || model.Contains("peugeot")) return "/images/cars/car-3.webp";
+        if (model.Contains("escape")) return "/images/cars/car-4.webp";
+        if (model.Contains("yaris")) return "/images/cars/car-5.webp";
+        if (model.Contains("rav4")) return "/images/cars/toyota-rav4.webp";
+        if (model.Contains("civic")) return "/images/cars/honda-civic.webp";
+        if (model.Contains("cr-v") || model.Contains("crv")) return "/images/cars/honda-cr-v.webp";
+        if (model.Contains("focus")) return "/images/cars/ford-focus.webp";
+        if (model.Contains("ranger")) return "/images/cars/ford-ranger.webp";
+        if (model.Contains("cx-5") || model.Contains("cx5")) return "/images/cars/mazda-cx5.webp";
+        if (model.Contains("mazda3")) return "/images/cars/mazda3.webp";
+        if (model.Contains("tucson")) return "/images/cars/hyundai-tucson.webp";
+        if (model.Contains("sentra")) return "/images/cars/nissan-sentra.webp";
+        if (model.Contains("qashqai")) return "/images/cars/nissan-qashqai.webp";
+        if (model.Contains("320i")) return "/images/cars/bmw-320i.webp";
+        if (model.Contains("c200")) return "/images/cars/mercedes-c200.webp";
+        if (model.Contains("cerato")) return "/images/cars/kia-cerato.webp";
+        if (model.Contains("sportage")) return "/images/cars/kia-sportage.webp";
+        if (model.Contains("picanto")) return "/images/cars/kia-picanto.webp";
+        if (model.Contains("cruze")) return "/images/cars/chevrolet-cruze.webp";
+        if (model.Contains("golf")) return "https://s1.cdn.autoevolution.com/images/news/gallery/photo-comparison-volkswagen-golf-is-the-8th-gen-identical-to-the-old-one_59.jpg";
+        if (model.Contains("tiguan")) return "https://platform.cstatic-images.com/in/v2/stock_photos/cd32fe5d-9d41-4f5b-91cf-4f6b157a6317/25f37c76-273b-47c5-8f4f-4564b222bffb.png";
+        if (model.Contains("a4")) return "https://carimages.d2cmedia.ca/newcarimages/en/cb69848694a5028/Audi/A4/2020/640/411733-UFJPR1JFU1NJVg/white/front45.png";
+        if (model.Contains("duster")) return "https://ymimg1.b8cdn.com/uploads/car_model/5319/pictures/4814856/2019_Renault_Duster.jpg";
+        if (model.Contains("swift")) return "https://247.checkoutstore.co.uk/cars.checkoutstore.co.uk/variants/653/44.webp";
+        if (model.Contains("octavia")) return "https://www.autocar.co.uk/sites/autocar.co.uk/files/styles/gallery_slide/public/images/car-reviews/first-drives/legacy/93-skoda-octavia-hatch-2020-studio-front.jpg?itok=aJqTVSsm";
+        if (model.Contains("outlander")) return "https://platform.cstatic-images.com/in/v2/stock_photos/9e8f6e45-b2bd-4db7-b983-4713b5239cc8/4d6d811d-b394-452c-878d-a287c86b7adc.png";
+        if (model.Contains("tipo")) return "https://ymimg1.b8cdn.com/resized/car_model/5796/logo/spotlight_web_fiat-tipo-sedan.png";
+        return "";
     }
+
+    private string GetStatusClass(string status) => status switch
+    {
+        "Pending" or "Unassigned" => "dd-status-warning",
+        "Assigned" => "dd-status-info",
+        "Replied" => "dd-status-success",
+        "Closed" => "dd-status-muted",
+        _ => "dd-status-muted"
+    };
 }

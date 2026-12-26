@@ -1,17 +1,18 @@
-﻿@page
+@page
 @model DriveDeal_Team13.Pages.Customer.TestDrivesModel
 @{
     ViewData["Title"] = "Test Drives";
     Layout = "_CustomerLayout";
 }
 
-<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
-    <h1 class="h2">Test Drives</h1>
-    <div class="btn-toolbar mb-2 mb-md-0">
-        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#scheduleTestDriveModal">
-            Schedule Test Drive
-        </button>
+<div class="dd-page-heading">
+    <div class="dd-page-heading-copy">
+        <p class="dd-breadcrumb">Customer workspace <span>/</span> Test drives</p>
+        <p class="dd-kicker">Customer workspace</p>
+        <h1>Test drives</h1>
+        <p>See your scheduled requests and review previous showroom visits.</p>
     </div>
+    <button type="button" class="btn btn-primary px-3" data-bs-toggle="modal" data-bs-target="#scheduleTestDriveModal">＋ Schedule test drive</button>
 </div>
 
 @if (!string.IsNullOrWhiteSpace(Model.Message))
@@ -23,14 +24,60 @@
     <div class="alert alert-danger">@Model.ErrorMessage</div>
 }
 
+<div class="dd-section-heading mt-0">
+    <h2>Your bookings</h2>
+    <span class="dd-inventory-count">@Model.TestDrives.Count booking@(Model.TestDrives.Count == 1 ? "" : "s")</span>
+</div>
+
+@if (Model.TestDrives.Any())
+{
+    <div class="d-grid gap-2">
+        @foreach (var drive in Model.TestDrives)
+        {
+            <article class="dd-panel dd-record-card">
+                <div class="dd-record-car">
+                    <img src="@GetCarImage(drive.Car)" alt="@drive.Car" loading="lazy" />
+                    <div>
+                        <strong>@drive.Car</strong>
+                        <small>@drive.Notes</small>
+                    </div>
+                </div>
+                <div class="dd-record-date">
+                    ◷ @drive.TestDate.ToString("MMM dd, yyyy") · @drive.TestTime.ToString("hh:mm tt")
+                    <small>Agent: @drive.Agent</small>
+                </div>
+                <div class="dd-record-actions">
+                    <span class="dd-status @GetStatusClass(drive.Status)">@drive.Status</span>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#viewTestDriveModal"
+                            data-drive-car="@drive.Car" data-drive-date="@drive.TestDate.ToString("yyyy-MM-dd")"
+                            data-drive-time="@drive.TestTime.ToString("hh:mm tt")" data-drive-status="@drive.Status" data-drive-agent="@drive.Agent">
+                        View details
+                    </button>
+                </div>
+            </article>
+        }
+    </div>
+}
+else
+{
+    <div class="dd-empty-state">
+        <h3>No test drives scheduled</h3>
+        <p>You have not scheduled a showroom visit yet. Choose a vehicle and request a convenient time.</p>
+        <button type="button" class="btn btn-primary mt-3" data-bs-toggle="modal" data-bs-target="#scheduleTestDriveModal">Schedule your first test drive</button>
+    </div>
+}
+
 <div class="modal fade" id="scheduleTestDriveModal" tabindex="-1" aria-labelledby="scheduleTestDriveModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="scheduleTestDriveModalLabel">Schedule Test Drive</h5>
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header px-4 pt-4 border-0">
+                <div>
+                    <p class="dd-kicker mb-1">Visit the showroom</p>
+                    <h5 class="modal-title fw-bold" id="scheduleTestDriveModalLabel">Schedule a test drive</h5>
+                </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body">
+            <div class="modal-body px-4 pb-4">
                 <form method="post" asp-page-handler="ScheduleTestDrive">
                     <div class="mb-3">
                         <label asp-for="NewTestDrive.CarId" class="form-label">Car</label>
@@ -43,84 +90,38 @@
                         </select>
                         <span asp-validation-for="NewTestDrive.CarId" class="text-danger small"></span>
                     </div>
-                    <div class="mb-3">
-                        <label asp-for="NewTestDrive.TestDate" class="form-label">Preferred Date</label>
-                        <input asp-for="NewTestDrive.TestDate" type="date" class="form-control" required min="@DateTime.Today.ToString("yyyy-MM-dd")" />
-                        <span asp-validation-for="NewTestDrive.TestDate" class="text-danger small"></span>
-                    </div>
-                    <div class="mb-3">
-                        <label asp-for="NewTestDrive.TestTime" class="form-label">Preferred Time</label>
-                        <input asp-for="NewTestDrive.TestTime" type="time" class="form-control" required />
-                        <span asp-validation-for="NewTestDrive.TestTime" class="text-danger small"></span>
+                    <div class="row g-3">
+                        <div class="col-sm-6 mb-2">
+                            <label asp-for="NewTestDrive.TestDate" class="form-label">Preferred date</label>
+                            <input asp-for="NewTestDrive.TestDate" type="date" class="form-control" required min="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                            <span asp-validation-for="NewTestDrive.TestDate" class="text-danger small"></span>
+                        </div>
+                        <div class="col-sm-6 mb-2">
+                            <label asp-for="NewTestDrive.TestTime" class="form-label">Preferred time</label>
+                            <input asp-for="NewTestDrive.TestTime" type="time" class="form-control" required />
+                            <span asp-validation-for="NewTestDrive.TestTime" class="text-danger small"></span>
+                        </div>
                     </div>
                     <div class="mb-3">
                         <label asp-for="NewTestDrive.Notes" class="form-label">Notes (optional)</label>
                         <textarea asp-for="NewTestDrive.Notes" class="form-control" rows="3" placeholder="Any special requirements or questions..."></textarea>
                         <div class="form-text">Notes are shown here for your reference only.</div>
                     </div>
-                    <button type="submit" class="btn btn-primary">Schedule Test Drive</button>
+                    <button type="submit" class="btn btn-primary w-100">Schedule test drive</button>
                 </form>
             </div>
         </div>
     </div>
 </div>
 
-@if (Model.TestDrives.Any())
-{
-    <div class="table-responsive">
-        <table class="table table-striped">
-            <thead>
-                <tr>
-                    <th>Date</th>
-                    <th>Time</th>
-                    <th>Car</th>
-                    <th>Status</th>
-                    <th>Agent</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var drive in Model.TestDrives)
-                {
-                    <tr>
-                        <td>@drive.TestDate.ToString("yyyy-MM-dd")</td>
-                        <td>@drive.TestTime.ToString("hh:mm tt")</td>
-                        <td>@drive.Car</td>
-                        <td>
-                            <span class="badge bg-@GetStatusBadgeClass(drive.Status)">@drive.Status</span>
-                        </td>
-                        <td>@drive.Agent</td>
-                        <td>
-                            <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#viewTestDriveModal"
-                                    data-drive-car="@drive.Car" data-drive-date="@drive.TestDate.ToString("yyyy-MM-dd")"
-                                    data-drive-time="@drive.TestTime.ToString("hh:mm tt")" data-drive-status="@drive.Status" data-drive-agent="@drive.Agent">
-                                View Details
-                            </button>
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    </div>
-}
-else
-{
-    <div class="alert alert-info">
-        <h4>No test drives scheduled</h4>
-        <p>You haven't scheduled any test drives yet. Click "Schedule Test Drive" to book your first test drive.</p>
-    </div>
-}
-
 <div class="modal fade" id="viewTestDriveModal" tabindex="-1" aria-labelledby="viewTestDriveModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow">
             <div class="modal-header">
-                <h5 class="modal-title" id="viewTestDriveModalLabel">Test Drive Details</h5>
+                <h5 class="modal-title fw-bold" id="viewTestDriveModalLabel">Test drive details</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body">
-                <div id="testDriveDetails"></div>
-            </div>
+            <div class="modal-body"><div id="testDriveDetails"></div></div>
         </div>
     </div>
 </div>
@@ -140,30 +141,66 @@ else
                 const agent = button.getAttribute('data-drive-agent');
                 const modalBody = viewTestDriveModal.querySelector('#testDriveDetails');
                 modalBody.innerHTML = `
-                    <h6>Car:</h6>
-                    <p>${car}</p>
-                    <h6>Date & Time:</h6>
-                    <p>${date} at ${time}</p>
-                    <h6>Status:</h6>
-                    <p><span class="badge bg-secondary">${status}</span></p>
-                    <h6>Assigned Agent:</h6>
-                    <p>${agent}</p>
-                `;
+                    <h6>Car:</h6><p>${car}</p>
+                    <h6>Date &amp; Time:</h6><p>${date} at ${time}</p>
+                    <h6>Status:</h6><p><span class="badge bg-secondary">${status}</span></p>
+                    <h6>Assigned agent:</h6><p>${agent}</p>`;
             });
         });
     </script>
 }
 
 @functions {
-    private string GetStatusBadgeClass(string status)
+    private string GetCarImage(string? carName)
     {
-        return status switch
-        {
-            "Pending" => "warning",
-            "Confirmed" => "success",
-            "Declined" => "danger",
-            "Completed" => "info",
-            _ => "secondary"
-        };
+        var model = (carName ?? "").ToLowerInvariant();
+
+        // Existing Drive Deal showroom photos.
+        if (model.Contains("corolla")) return "/images/cars/car-0.webp";
+        if (model.Contains("compass")) return "/images/cars/car-1.webp";
+        if (model.Contains("elantra")) return "/images/cars/car-2.webp";
+        if (model.Contains("301") || model.Contains("peugeot")) return "/images/cars/car-3.webp";
+        if (model.Contains("escape")) return "/images/cars/car-4.webp";
+        if (model.Contains("yaris")) return "/images/cars/car-5.webp";
+
+        // Model-specific photos added for the rest of the seeded inventory.
+        if (model.Contains("rav4")) return "/images/cars/toyota-rav4.webp";
+        if (model.Contains("civic")) return "/images/cars/honda-civic.webp";
+        if (model.Contains("cr-v") || model.Contains("crv")) return "/images/cars/honda-cr-v.webp";
+        if (model.Contains("focus")) return "/images/cars/ford-focus.webp";
+        if (model.Contains("ranger")) return "/images/cars/ford-ranger.webp";
+        if (model.Contains("cx-5") || model.Contains("cx5")) return "/images/cars/mazda-cx5.webp";
+        if (model.Contains("mazda3")) return "/images/cars/mazda3.webp";
+        if (model.Contains("tucson")) return "/images/cars/hyundai-tucson.webp";
+        if (model.Contains("sentra")) return "/images/cars/nissan-sentra.webp";
+        if (model.Contains("qashqai")) return "/images/cars/nissan-qashqai.webp";
+        if (model.Contains("320i")) return "/images/cars/bmw-320i.webp";
+        if (model.Contains("c200")) return "/images/cars/mercedes-c200.webp";
+        if (model.Contains("cerato")) return "/images/cars/kia-cerato.webp";
+        if (model.Contains("sportage")) return "/images/cars/kia-sportage.webp";
+        if (model.Contains("picanto")) return "/images/cars/kia-picanto.webp";
+        if (model.Contains("cruze")) return "/images/cars/chevrolet-cruze.webp";
+
+        // The final eight catalog models use their direct image-host URLs.
+        // These load in the browser and therefore require an internet connection.
+        if (model.Contains("golf")) return "https://s1.cdn.autoevolution.com/images/news/gallery/photo-comparison-volkswagen-golf-is-the-8th-gen-identical-to-the-old-one_59.jpg";
+        if (model.Contains("tiguan")) return "https://platform.cstatic-images.com/in/v2/stock_photos/cd32fe5d-9d41-4f5b-91cf-4f6b157a6317/25f37c76-273b-47c5-8f4f-4564b222bffb.png";
+        if (model.Contains("a4")) return "https://carimages.d2cmedia.ca/newcarimages/en/cb69848694a5028/Audi/A4/2020/640/411733-UFJPR1JFU1NJVg/white/front45.png";
+        if (model.Contains("duster")) return "https://ymimg1.b8cdn.com/uploads/car_model/5319/pictures/4814856/2019_Renault_Duster.jpg";
+        if (model.Contains("swift")) return "https://247.checkoutstore.co.uk/cars.checkoutstore.co.uk/variants/653/44.webp";
+        if (model.Contains("octavia")) return "https://www.autocar.co.uk/sites/autocar.co.uk/files/styles/gallery_slide/public/images/car-reviews/first-drives/legacy/93-skoda-octavia-hatch-2020-studio-front.jpg?itok=aJqTVSsm";
+        if (model.Contains("outlander")) return "https://platform.cstatic-images.com/in/v2/stock_photos/9e8f6e45-b2bd-4db7-b983-4713b5239cc8/4d6d811d-b394-452c-878d-a287c86b7adc.png";
+        if (model.Contains("tipo")) return "https://ymimg1.b8cdn.com/resized/car_model/5796/logo/spotlight_web_fiat-tipo-sedan.png";
+
+        return "/images/cars/car-0.webp";
     }
+
+    private string GetStatusClass(string status) => status switch
+    {
+        "Pending" => "dd-status-warning",
+        "Confirmed" => "dd-status-success",
+        "Declined" => "dd-status-danger",
+        "Completed" => "dd-status-info",
+        _ => "dd-status-muted"
+    };
 }

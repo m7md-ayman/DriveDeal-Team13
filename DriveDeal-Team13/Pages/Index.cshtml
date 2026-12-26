@@ -1,10 +1,134 @@
-﻿@page
+@page "/"
 @model IndexModel
 @{
-    ViewData["Title"] = "Home page";
+    ViewData["Title"] = "Home";
+    Layout = "_GuestLayout";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<section class="dd-home-hero">
+    <div class="dd-home-hero-inner">
+        <div class="dd-home-hero-copy">
+            <span class="dd-home-eyebrow"><span></span> The inspected used car showroom</span>
+            <h1>Find an inspected<br />used car, without<br />the <em>guesswork.</em></h1>
+            <p>Shop thoroughly checked cars, see the price up front,<br class="d-none d-md-block" /> and take the next step when you’re ready.</p>
+            <div class="dd-home-hero-actions">
+                <a asp-page="/Guest/BrowseCars" class="btn btn-primary">Browse cars <span aria-hidden="true">→</span></a>
+                <a asp-page="/Guest/Inquiry" class="btn dd-btn-hero-outline">Talk to our team</a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="dd-home-content">
+    <section class="dd-home-search" aria-label="Find your next car">
+        <div class="dd-home-search-heading">
+            <span class="dd-home-search-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
+            </span>
+            <div><h2>Find your next car</h2><p>Search our inventory</p></div>
+            @if (Model.HasFilters)
+            {
+                <a href="/" class="dd-home-reset">Clear filters</a>
+            }
+        </div>
+        <form method="get" action="/" class="dd-home-filter-grid">
+            <div>
+                <label for="homeBrand">Brand</label>
+                <select id="homeBrand" name="brand" class="form-select">
+                    <option value="">Any brand</option>
+                    @foreach (var brand in Model.Brands)
+                    {
+                        <option value="@brand" selected="@(string.Equals(Model.Brand, brand, StringComparison.OrdinalIgnoreCase))">@brand</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label for="homeBodyType">Body type</label>
+                <select id="homeBodyType" name="bodyType" class="form-select">
+                    <option value="">Any body type</option>
+                    @foreach (var bodyType in Model.BodyTypes)
+                    {
+                        <option value="@bodyType" selected="@(string.Equals(Model.BodyType, bodyType, StringComparison.OrdinalIgnoreCase))">@bodyType</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label for="homeMaxPrice">Max price</label>
+                <select id="homeMaxPrice" name="maxPrice" class="form-select">
+                    <option value="">Any budget</option>
+                    <option value="10000" selected="@(Model.MaxPrice == 10000m)">Up to 10,000</option>
+                    <option value="15000" selected="@(Model.MaxPrice == 15000m)">Up to 15,000</option>
+                    <option value="20000" selected="@(Model.MaxPrice == 20000m)">Up to 20,000</option>
+                    <option value="25000" selected="@(Model.MaxPrice == 25000m)">Up to 25,000</option>
+                    <option value="30000" selected="@(Model.MaxPrice == 30000m)">Up to 30,000</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary dd-home-search-button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
+                Search cars
+            </button>
+        </form>
+    </section>
+
+    <section class="dd-home-trust" aria-label="Why shop with DriveDeal">
+        <div class="dd-home-trust-item"><span class="dd-home-trust-icon" aria-hidden="true">✓</span><div><strong>Multi-point inspected</strong><span>See what was checked on every car</span></div></div>
+        <div class="dd-home-trust-item"><span class="dd-home-trust-icon" aria-hidden="true">◴</span><div><strong>Verified mileage</strong><span>Clear specs and prices up front</span></div></div>
+        <div class="dd-home-trust-item"><span class="dd-home-trust-icon" aria-hidden="true">♙</span><div><strong>Dedicated sales support</strong><span>A real person to guide you</span></div></div>
+    </section>
+
+    <section class="dd-home-featured">
+        <div class="dd-home-section-heading">
+            <div>
+                <p class="dd-home-kicker">Curated inventory</p>
+                <h2>@(Model.HasFilters ? "Cars matching your search" : "Featured cars")</h2>
+                <p>@(Model.HasFilters ? "Available vehicles matching your filters." : "Our picks from the current showroom, ready to explore.")</p>
+            </div>
+            <a asp-page="/Guest/BrowseCars" class="btn dd-home-view-all">View all cars <span aria-hidden="true">→</span></a>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(Model.DatabaseError))
+        {
+            <div class="alert alert-warning" role="status">@Model.DatabaseError</div>
+        }
+        else if (Model.FeaturedCars.Count > 0)
+        {
+            <div class="dd-home-car-grid">
+                @foreach (var car in Model.FeaturedCars)
+                {
+                    <article class="dd-home-car-card">
+                        <div class="dd-home-car-image">
+                            <img src="@Model.GetCarImage(car.ModelName)" alt="@car.Year @car.Brand @car.ModelName" loading="lazy" />
+                            <span class="dd-home-available"><span></span> Available</span>
+                        </div>
+                        <div class="dd-home-car-body">
+                            <p class="dd-home-car-type">@car.BodyType</p>
+                            <div class="dd-home-car-title-row"><h3>@car.Year @car.Brand @car.ModelName</h3><strong>@car.Price.ToString("C0")</strong></div>
+                            <div class="dd-home-car-specs">
+                                <span>◴ @car.Mileage.ToString("N0") km</span><span>⚙ @car.Transmission</span>
+                                <span>⛽ @car.FuelType</span><span>◉ @car.Color</span>
+                            </div>
+                            <div class="dd-home-car-actions">
+                                <a asp-page="/Guest/CarDetails" asp-route-id="@car.CarId" class="btn dd-home-details-button">View details <span aria-hidden="true">→</span></a>
+                                <a asp-page="/Guest/Inquiry" asp-route-carId="@car.CarId" class="btn btn-primary">Inquire</a>
+                            </div>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="dd-home-empty"><h3>No cars match those filters.</h3><p>Try a different brand, body type, or budget.</p><a href="/" class="btn btn-outline-primary">Clear filters</a></div>
+        }
+    </section>
+
+    <section class="dd-home-how-it-works">
+        <p class="dd-home-kicker">From browsing to buying</p>
+        <h2>How DriveDeal works</h2>
+        <div class="dd-home-steps">
+            <article><span>01</span><h3>Browse inspected stock</h3><p>Compare photos, specs, prices, and the full inspection report.</p></article>
+            <article><span>02</span><h3>Book a test drive</h3><p>Choose a time and meet your sales agent at the showroom.</p></article>
+            <article><span>03</span><h3>Choose how to pay</h3><p>Get a clear breakdown for a cash or installment purchase.</p></article>
+        </div>
+    </section>
 </div>
