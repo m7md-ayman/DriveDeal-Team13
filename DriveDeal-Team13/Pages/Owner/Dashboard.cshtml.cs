@@ -35,6 +35,7 @@ public sealed class DashboardModel : OwnerPageModel
         {
             DashboardData data = store.GetDashboard();
             ChartData = data.ChartData;
+            Collected = data.Collected;
             RecentSales = data.RecentSales;
             StaffCount = data.StaffCount;
             Revenue = data.Revenue;
@@ -59,7 +60,6 @@ public sealed class DashboardModel : OwnerPageModel
 
     private void LoadBottomCharts()
     {
-        Collected = store.GetCollectedPaymentsTotal();
         decimal total = Collected + Outstanding;
         if (total > 0) CollectionRate = Collected * 100 / total;
         else CollectionRate = 0;

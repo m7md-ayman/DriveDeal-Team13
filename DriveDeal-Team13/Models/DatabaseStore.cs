@@ -24,7 +24,10 @@ public sealed record AccountRecord(int UserId, string Username, string FirstName
 }
 public sealed record DashboardData(decimal Revenue, int CarsSold, int Reservations, decimal Outstanding, int StaffCount,
     string ChartData, IReadOnlyList<SaleRow> RecentSales, int SuspendedStaff, int OverduePayments, int ExpiringReservations,
-    int InventoryCount, IReadOnlyDictionary<string, int> Inventory);
+    int InventoryCount, IReadOnlyDictionary<string, int> Inventory)
+{
+    public decimal Collected { get; set; }
+}
 public sealed record SalesReportData(IReadOnlyList<SaleRow> Sales, decimal Total, int InstallmentSales,
     decimal CollectedThisMonth, string ChartData, IReadOnlyList<AgentOption> Agents);
 public sealed record LoginSummary(int CarsSold, decimal Revenue);
@@ -246,6 +249,7 @@ public sealed class DatabaseStore
         var agentValues = new List<decimal>();
         decimal total;
         decimal due;
+        decimal collectedTotal;
         int sold;
         int reservations;
         int staff;
@@ -260,6 +264,10 @@ public sealed class DatabaseStore
         sold = GetInt(connection, "SELECT COUNT(*) FROM dbo.Sale WHERE Status='Completed';");
         reservations = GetInt(connection, "SELECT COUNT(*) FROM dbo.Sale WHERE Status='Reserved';");
         due = GetDecimal(connection, "SELECT COALESCE(SUM(Amount),0) FROM dbo.Payment WHERE Status IN ('Upcoming','Overdue');");
+        using (var collectedCommand = new SqlCommand("SELECT COALESCE(SUM(Amount),0) FROM dbo.Payment WHERE Status='Paid';", connection))
+        {
+            collectedTotal = Convert.ToDecimal(collectedCommand.ExecuteScalar(), CultureInfo.InvariantCulture);
+        }
         overdue = GetInt(connection, "SELECT COUNT(*) FROM dbo.Payment WHERE Status='Overdue';");
         inventoryCount = GetInt(connection, "SELECT COUNT(*) FROM dbo.Car;");
 
@@ -450,15 +458,10 @@ public sealed class DatabaseStore
             installmentSales = installmentSales
         };
         string chartData = System.Text.Json.JsonSerializer.Serialize(chart);
-        return new DashboardData(total, sold, reservations, due, staff, chartData, recent, suspended, overdue, expiring, inventoryCount, inventory);
-    }
-
-    public decimal GetCollectedPaymentsTotal()
-    {
-        using var connection = CreateConnection();
-        connection.Open();
-        using var command = new SqlCommand("SELECT COALESCE(SUM(Amount),0) FROM dbo.Payment WHERE Status='Paid';", connection);
-        return Convert.ToDecimal(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+        return new DashboardData(total, sold, reservations, due, staff, chartData, recent, suspended, overdue, expiring, inventoryCount, inventory)
+        {
+            Collected = collectedTotal
+        };
     }
 
     private sealed class ReportSale
