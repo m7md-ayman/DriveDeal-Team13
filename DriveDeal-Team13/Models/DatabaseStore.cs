@@ -452,6 +452,15 @@ public sealed class DatabaseStore
         string chartData = System.Text.Json.JsonSerializer.Serialize(chart);
         return new DashboardData(total, sold, reservations, due, staff, chartData, recent, suspended, overdue, expiring, inventoryCount, inventory);
     }
+
+    public decimal GetCollectedPaymentsTotal()
+    {
+        using var connection = CreateConnection();
+        connection.Open();
+        using var command = new SqlCommand("SELECT COALESCE(SUM(Amount),0) FROM dbo.Payment WHERE Status='Paid';", connection);
+        return Convert.ToDecimal(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+    }
+
     private sealed class ReportSale
     {
         public int Id;
