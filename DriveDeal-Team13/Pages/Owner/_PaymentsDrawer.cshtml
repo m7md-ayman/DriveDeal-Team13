@@ -1,12 +1,40 @@
 @model IReadOnlyList<DriveDeal_Team13.Pages.Owner.OwnerPaymentSale>
-@using System.Text.Json
-<script type="application/json" data-owner-payment-data>@Html.Raw(JsonSerializer.Serialize(Model))</script>
-<div class="dd-payments-backdrop" data-payments-backdrop hidden></div>
-<aside class="dd-payments-drawer" data-payments-drawer aria-hidden="true" aria-labelledby="ownerPaymentsTitle" tabindex="-1">
-    <header class="dd-payments-header"><div><p class="small text-secondary mb-1">Sale details</p><h2 id="ownerPaymentsTitle" class="h5 mb-0" data-payments-title>Payments</h2></div><button type="button" class="dd-modal-close" data-payments-close aria-label="Close payments drawer">×</button></header>
-    <div class="dd-payments-body">
-        <div class="dd-payment-car-card"><img data-payments-image alt="" /><div><strong data-payments-car></strong><span class="d-block text-secondary small" data-payments-customer></span></div></div>
-        <section class="dd-payment-progress"><div class="d-flex justify-content-between gap-2"><strong data-payments-paid></strong><strong data-payments-remaining></strong></div><div class="progress mt-2" role="progressbar" aria-label="Sale amount paid"><div class="progress-bar" data-payments-progress></div></div><div class="d-flex justify-content-between mt-2 small text-secondary"><span data-payments-percent></span><span data-payments-agent></span></div></section>
-        <section><h3 class="h6 mb-2">Payment history</h3><div class="dd-payment-history" data-payments-history></div></section>
-    </div>
-</aside>
+@{
+    int paymentSaleId;
+    var requested = int.TryParse(Context.Request.Query["paymentSaleId"], out paymentSaleId);
+    var sale = requested ? Model.FirstOrDefault(item => item.SaleId == paymentSaleId) : null;
+    var closeQuery = new Microsoft.AspNetCore.Http.QueryString();
+    foreach (var parameter in Context.Request.Query)
+    {
+        if (parameter.Key != "paymentSaleId") closeQuery = closeQuery.Add(parameter.Key, parameter.Value.ToString());
+    }
+    var closeUrl = Context.Request.Path + closeQuery.ToUriComponent();
+    var paidPercent = sale is null || sale.Price <= 0 ? 0 : Math.Min(100, Math.Max(0, sale.Paid * 100 / sale.Price));
+}
+@if (sale is not null)
+{
+    <a class="dd-payments-backdrop" data-keep-scroll href="@closeUrl" aria-label="Close payments drawer"></a>
+    <aside class="dd-payments-drawer is-open" aria-hidden="false" aria-labelledby="ownerPaymentsTitle" tabindex="-1">
+        <header class="dd-payments-header"><div><p class="small text-secondary mb-1">Sale details</p><h2 id="ownerPaymentsTitle" class="h5 mb-0">@sale.CarLabel · Payments</h2></div><a class="dd-modal-close text-secondary text-decoration-none" data-keep-scroll href="@closeUrl" aria-label="Close payments drawer">×</a></header>
+        <div class="dd-payments-body">
+            <div class="dd-payment-car-card"><img src="@sale.ImagePath" alt="@sale.CarLabel" /><div><strong>@sale.CarLabel</strong><span class="d-block text-secondary small">@sale.Customer · @sale.PaymentType</span></div></div>
+            <section class="dd-payment-progress"><div class="d-flex justify-content-between gap-2"><strong>$@sale.Paid.ToString("N0") paid</strong><strong>$@sale.Remaining.ToString("N0") remaining</strong></div><div class="progress mt-2" role="progressbar" aria-label="Sale amount paid"><div class="progress-bar" style="width: @paidPercent.ToString("0.##")%"></div></div><div class="d-flex justify-content-between mt-2 small text-secondary"><span>@Math.Round(paidPercent)% paid</span><span>Sales agent: @sale.Agent</span></div></section>
+            <section><h3 class="h6 mb-2">Payment history</h3><div class="dd-payment-history">
+                @if (sale.Payments.Count == 0)
+                {
+                    <p class="text-secondary small mb-0 p-3">No payment records for this sale yet.</p>
+                }
+                else
+                {
+                    @foreach (var payment in sale.Payments)
+                    {
+                        var isPaid = payment.Status == "Paid";
+                        var date = isPaid ? payment.PaymentDate : payment.DueDate;
+                        var stateClass = isPaid ? "is-paid" : payment.Status == "Overdue" ? "is-overdue" : "is-upcoming";
+                        <div class="dd-payment-history-row"><div><strong>@payment.Purpose · $@payment.Amount.ToString("N0")</strong><span class="d-block small text-secondary mt-1">@(date.HasValue ? (isPaid ? "Paid " : "Due ") + date.Value.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture) : "_")</span></div><span class="dd-payment-state @stateClass">• @payment.Status</span></div>
+                    }
+                }
+            </div></section>
+        </div>
+    </aside>
+}

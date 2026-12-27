@@ -17,6 +17,7 @@
 </head>
 <body>
     <div class="app-shell dd-owner-shell">
+        <input class="dd-nav-toggle" type="checkbox" id="ownerNavToggle" aria-label="Toggle navigation menu" />
         <aside id="ownerSidebar" class="sidebar bg-dark text-light p-3 p-lg-4" aria-label="Owner workspace navigation">
             <a class="dd-owner-logo mb-4" asp-page="/Owner/Dashboard">
                 <span class="dd-logo-mark" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg></span>
@@ -47,30 +48,29 @@
                 </a>
             </div>
         </aside>
-        <button class="dd-sidebar-backdrop" type="button" data-sidebar-backdrop aria-label="Close navigation menu"></button>
+        <label class="dd-sidebar-backdrop" for="ownerNavToggle" aria-label="Close navigation menu"></label>
         <div class="main-column min-vh-100 d-flex flex-column">
             <header class="navbar bg-white border-bottom px-3 px-lg-4 justify-content-between">
                 <div class="d-flex align-items-center gap-3">
-                    <button type="button" class="btn btn-outline-secondary d-lg-none dd-menu-toggle" data-sidebar-toggle aria-controls="ownerSidebar" aria-expanded="false" aria-label="Open navigation menu">
+                    <label for="ownerNavToggle" class="btn btn-outline-secondary d-lg-none dd-menu-toggle" aria-label="Open navigation menu">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
-                    </button>
+                    </label>
                     <div class="navbar-text text-dark fw-semibold">DriveDeal <span class="text-secondary mx-1">/</span> @ViewData["Title"]</div>
                 </div>
-                <div class="position-relative">
-                    <button type="button" class="dd-user-button" data-user-menu-toggle aria-controls="ownerUserMenu" aria-expanded="false">
+                <details class="dd-user-dropdown position-relative">
+                    <summary class="dd-user-button">
                         <span class="dd-avatar">@initials</span>
                         <span class="d-none d-sm-block"><strong class="d-block small">@displayName</strong><small class="text-secondary">@accountRole.Replace('_', ' ')</small></span>
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-                    </button>
-                    <div id="ownerUserMenu" class="dd-user-menu" data-user-menu hidden>
+                    </summary>
+                    <div id="ownerUserMenu" class="dd-user-menu">
                         <a asp-page="/Owner/Profile">Profile settings</a>
                         <a asp-page="/Logout">Log out</a>
                     </div>
-                </div>
+                </details>
             </header>
             <main id="main-content" class="container-fluid dd-owner-content" role="main">@RenderBody()</main>
-            <footer class="border-top bg-white text-secondary small px-3 px-lg-4 py-3 mt-auto">DriveDeal · Owner workspace</footer>
-        </div>
+                    </div>
     </div>
     <script src="~/js/owner-auth.js" asp-append-version="true" defer></script>
     @await RenderSectionAsync("Scripts", required: false)

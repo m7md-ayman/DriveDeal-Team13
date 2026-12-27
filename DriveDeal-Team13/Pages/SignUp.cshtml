@@ -3,7 +3,6 @@
 @{
     ViewData["Title"] = "Create account";
     ViewData["IsAuthPage"] = true;
-    ViewData["CompactAuthLayout"] = true;
 }
 
 <div class="row dd-auth-frame dd-auth-page dd-signup-page align-items-stretch justify-content-center g-0">
@@ -87,8 +86,8 @@
                         <label asp-for="AgreeToTerms" class="form-check-label small">I agree to the account terms and privacy notice.</label>
                         <span asp-validation-for="AgreeToTerms" class="text-danger small d-block"></span>
                     </div>
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <a asp-page="/Login">Cancel</a>
+                    <div class="dd-signup-actions">
+                        <a class="dd-auth-cancel" asp-page="/Login">Cancel</a>
                         <button class="btn btn-primary" type="submit">Create account</button>
                     </div>
                 </form>

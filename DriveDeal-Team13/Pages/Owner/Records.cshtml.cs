@@ -24,17 +24,17 @@ public sealed class RecordsModel : OwnerPageModel
     public string Entity { get; set; } = "Customers";
 
     [BindProperty(SupportsGet = true)]
-    public string Search { get; set; } = "";
+    public string? Search { get; set; } = "";
     [BindProperty(SupportsGet = true)]
-    public string Status { get; set; } = "";
+    public string? Status { get; set; } = "";
     [BindProperty(SupportsGet = true)]
-    public string BrandId { get; set; } = "";
+    public string? BrandId { get; set; } = "";
     [BindProperty(SupportsGet = true)]
-    public string AgentId { get; set; } = "";
+    public string? AgentId { get; set; } = "";
     [BindProperty(SupportsGet = true)]
-    public string PaymentType { get; set; } = "";
+    public string? PaymentType { get; set; } = "";
     [BindProperty(SupportsGet = true)]
-    public string Period { get; set; } = "";
+    public string? Period { get; set; } = "";
     [BindProperty]
     public int RecordId { get; set; }
 
@@ -42,10 +42,13 @@ public sealed class RecordsModel : OwnerPageModel
     public bool IsEdit { get; set; }
 
     public bool OpenModal { get; private set; }
+    [BindProperty]
+    public int? SelectedInquiryId { get; set; }
+    public bool OpenInquiryModal { get; private set; }
     public IReadOnlyList<RecordOption> StatusOptions { get; private set; } = new List<RecordOption>();
 
     [BindProperty]
-    public List<string> Input { get; set; } = new List<string>();
+    public List<string?> Input { get; set; } = new List<string?>();
 
     [BindProperty]
     [DataType(DataType.Password)]
@@ -62,8 +65,9 @@ public sealed class RecordsModel : OwnerPageModel
     public string? Message { get; private set; }
     public string? Error { get; private set; }
 
-    public void OnGet(int? edit)
+    public void OnGet(int? edit, int? add, int? selected, int? show)
     {
+        SelectedInquiryId = show ?? selected;
         if (!Entities.Contains(Entity))
         {
             Entity = "Customers";
@@ -76,7 +80,7 @@ public sealed class RecordsModel : OwnerPageModel
                 IReadOnlyList<string> values = store.GetRecord(Entity, edit.Value);
                 if (values.Count > 0)
                 {
-                    Input = new List<string>();
+                    Input = new List<string?>();
                     foreach (string value in values)
                     {
                         Input.Add(value);
@@ -87,8 +91,13 @@ public sealed class RecordsModel : OwnerPageModel
                     OpenModal = true;
                 }
             }
+            else if (add == 1)
+            {
+                OpenModal = true;
+            }
 
             Load();
+            OpenInquiryModal = Entity == "Inquiries" && show.HasValue && Rows.Any(row => row.Key == show.Value.ToString());
         }
         catch (Exception exception)
         {
@@ -117,10 +126,11 @@ public sealed class RecordsModel : OwnerPageModel
             }
         }
 
-        if (Input.Count != editableFields.Count)
+        if (Input == null || Input.Count != editableFields.Count)
         {
             OpenModal = true;
-            SetDatabaseError();
+            ModelState.AddModelError(string.Empty, "The submitted fields did not match this record.");
+            Input = new List<string?>();
             Load();
             return Page();
         }
@@ -148,7 +158,9 @@ public sealed class RecordsModel : OwnerPageModel
 
         try
         {
-            store.SaveRecord(Entity, RecordId, Input, Password ?? "", UserId, IsEdit);
+            List<string> values = new List<string>();
+            foreach (string? value in Input) values.Add(value ?? "");
+            store.SaveRecord(Entity, RecordId, values, Password ?? "", UserId, IsEdit);
             if (IsEdit)
             {
                 TempData["Notice"] = "Record updated.";
@@ -158,7 +170,7 @@ public sealed class RecordsModel : OwnerPageModel
                 TempData["Notice"] = "Record created.";
             }
 
-            return RedirectToPage(new { entity = Entity });
+            return RedirectToPage(new { entity = Entity, search = Search, status = Status, brandId = BrandId, agentId = AgentId, paymentType = PaymentType, period = Period, selected = SelectedInquiryId });
         }
         catch (InvalidOperationException exception)
         {
@@ -193,7 +205,7 @@ public sealed class RecordsModel : OwnerPageModel
             TempData["RecordError"] = "This record cannot be deleted while another record refers to it.";
         }
 
-        return RedirectToPage(new { entity = Entity });
+        return RedirectToPage(new { entity = Entity, search = Search, status = Status, brandId = BrandId, agentId = AgentId, paymentType = PaymentType, period = Period, selected = SelectedInquiryId });
     }
 
     public IActionResult OnPostToggleCustomerStatus()
@@ -272,7 +284,7 @@ public sealed class RecordsModel : OwnerPageModel
 
                 if (field.Options == "Agents" && inputIndex < Input.Count)
                 {
-                    string currentAgentId = Input[inputIndex];
+                    string currentAgentId = Input[inputIndex] ?? "";
                     bool alreadyIncluded = false;
                     foreach (RecordOption option in agentOptions)
                     {
@@ -342,7 +354,7 @@ public sealed class RecordsModel : OwnerPageModel
 
         if (Input.Count != editableFieldCount)
         {
-            Input = new List<string>();
+            Input = new List<string?>();
             for (int i = 0; i < editableFieldCount; i++)
             {
                 Input.Add("");
@@ -395,7 +407,7 @@ public sealed class RecordsModel : OwnerPageModel
     private List<int> GetFilteredIds()
     {
         List<int> ids = new List<int>();
-        string search = "%" + Search.Trim() + "%";
+        string search = "%" + (Search ?? "").Trim() + "%";
         string sql = "";
         if (Entity == "Administrators") sql = "SELECT a.Admin_Id FROM dbo.Admin a JOIN dbo.Users u ON u.User_ID=a.Admin_Id WHERE (@Search='%%' OR u.Username LIKE @Search OR u.Email LIKE @Search OR u.First_Name LIKE @Search OR u.Last_Name LIKE @Search OR CONCAT(u.First_Name,' ',u.Last_Name) LIKE @Search) AND (@Status='' OR u.Account_Status=@Status);";
         else if (Entity == "Sales agents") sql = "SELECT a.Agent_ID FROM dbo.Sales_Agent a JOIN dbo.Users u ON u.User_ID=a.Agent_ID WHERE (@Search='%%' OR u.Username LIKE @Search OR u.Email LIKE @Search OR u.First_Name LIKE @Search OR u.Last_Name LIKE @Search OR CONCAT(u.First_Name,' ',u.Last_Name) LIKE @Search) AND (@Status='' OR u.Account_Status=@Status);";

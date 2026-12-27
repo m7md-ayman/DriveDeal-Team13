@@ -3,6 +3,10 @@
 @{
     ViewData["Title"] = "Overview";
     ViewData["OwnerName"] = Model.OwnerName;
+    using var chartValues = System.Text.Json.JsonDocument.Parse(Model.ChartData);
+    var chartData = chartValues.RootElement;
+    var cashSales = chartData.TryGetProperty("cashSales", out var cashValue) ? cashValue.GetInt32() : 0;
+    var installmentSales = chartData.TryGetProperty("installmentSales", out var installmentValue) ? installmentValue.GetInt32() : 0;
 }
 
 <div class="dd-page-heading d-flex flex-wrap justify-content-between align-items-end gap-3">
@@ -95,9 +99,12 @@
                 <div class="chart-frame dd-doughnut-layout">
                     <div class="dd-doughnut-visual">
                         <canvas id="paymentMixChart" role="img" aria-label="Completed cash and installment sales"></canvas>
-                        <div id="dashboardPaymentMixTotal" class="dd-doughnut-total" data-total-label="sales" aria-hidden="true"></div>
+                        <div id="dashboardPaymentMixTotal" class="dd-doughnut-total" aria-hidden="true">@(cashSales + installmentSales)</div>
                     </div>
-                    <ul id="dashboardPaymentMixLegend" class="dd-doughnut-legend" aria-label="Sales by payment type"></ul>
+                    <ul class="dd-doughnut-legend" aria-label="Sales by payment type">
+                        <li><span class="dd-doughnut-legend-dot" style="background:#2563EB"></span><span>Cash</span><strong>@cashSales</strong></li>
+                        <li><span class="dd-doughnut-legend-dot" style="background:#059669"></span><span>Installment</span><strong>@installmentSales</strong></li>
+                    </ul>
                 </div>
             </div>
         </div>
@@ -107,7 +114,7 @@
         <div class="card h-100">
             <div class="card-header bg-white d-flex justify-content-between">
                 <h2 class="h5 mb-0">Sales by agent</h2>
-                <a asp-page="/Owner/Records" asp-route-entity="Sales agents">Team list</a>
+                <a class="dd-card-link" asp-page="/Owner/Records" asp-route-entity="Sales agents">Team list<svg class="dd-card-link-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></a>
             </div>
             <div class="card-body">
                 <div class="chart-frame chart-short">
@@ -126,7 +133,7 @@
                 <div class="chart-frame dd-doughnut-layout">
                     <div class="dd-doughnut-visual">
                         <canvas id="inventoryChart" role="img" aria-label="Vehicles by current status"></canvas>
-                        <div class="dd-doughnut-total" data-total-label="cars" aria-hidden="true">@Model.InventoryCount</div>
+                        <div class="dd-doughnut-total" aria-hidden="true">@Model.InventoryCount</div>
                     </div>
                     <ul class="dd-doughnut-legend" aria-label="Vehicles by status">
                         <li><span class="dd-doughnut-legend-dot dd-legend-available"></span><span>Available</span><strong>@Model.Inventory.GetValueOrDefault("Available")</strong></li>
@@ -147,9 +154,12 @@
                 <div class="chart-frame dd-doughnut-layout w-100">
                     <div class="dd-doughnut-visual">
                         <canvas id="collectedOutstandingChart" role="img" aria-label="Collected and outstanding payment amounts"></canvas>
-                        <div id="collectedOutstandingTotal" class="dd-doughnut-total" data-total-label="total" data-total-currency="true" aria-hidden="true"></div>
+                        <div id="collectedOutstandingTotal" class="dd-doughnut-total" aria-hidden="true">$@((Model.Collected + Model.Outstanding).ToString("N0"))</div>
                     </div>
-                    <ul id="collectedOutstandingLegend" class="dd-doughnut-legend" data-currency="true" aria-label="Collected and outstanding amounts"></ul>
+                    <ul class="dd-doughnut-legend" aria-label="Collected and outstanding amounts">
+                        <li><span class="dd-doughnut-legend-dot" style="background:#059669"></span><span>Collected</span><strong>$@Model.Collected.ToString("N0")</strong></li>
+                        <li><span class="dd-doughnut-legend-dot" style="background:#D97706"></span><span>Outstanding</span><strong>$@Model.Outstanding.ToString("N0")</strong></li>
+                    </ul>
                 </div>
             </div>
         </div>
@@ -166,7 +176,7 @@
     </div>
 </section>
 <section class="card">
-    <div class="card-header bg-white d-flex justify-content-between"><h2 class="h5 mb-0">Recent sales</h2><a asp-page="/Owner/SalesRevenue">Full ledger</a></div>
+    <div class="card-header bg-white d-flex justify-content-between"><h2 class="h5 mb-0">Recent sales</h2><a class="dd-card-link" asp-page="/Owner/SalesRevenue">Full ledger<svg class="dd-card-link-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></a></div>
     <div class="table-responsive"><table class="table align-middle mb-0 dd-record-table">
         <thead><tr><th>Vehicle / customer</th><th>Date</th><th>Payment type</th><th>Final price</th><th>Paid / balance</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>
@@ -185,7 +195,7 @@
                     <td><strong>@carLabel</strong><small class="d-block text-secondary">@sale.Customer</small></td>
                     <td>@sale.DateValue.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)</td><td>@sale.PaymentType</td><td>$@sale.Price.ToString("N0")</td>
                     <td><strong>$@((paymentSale == null ? 0 : paymentSale.Paid).ToString("N0")) paid</strong><small class="d-block text-secondary">$@((paymentSale == null ? 0 : paymentSale.Remaining).ToString("N0")) balance</small></td>
-                    <td><span class="dd-status-dot-pill @statusClass">@sale.Status</span></td><td><button class="btn btn-sm btn-outline-primary" type="button" data-payments-open data-sale-id="@sale.Id">Payments</button></td>
+                    <td><span class="dd-status-dot-pill @statusClass">@sale.Status</span></td><td><a class="btn btn-sm btn-outline-primary" data-keep-scroll asp-page="/Owner/Dashboard" asp-route-paymentSaleId="@sale.Id">Payments</a></td>
                 </tr>
             }
         }

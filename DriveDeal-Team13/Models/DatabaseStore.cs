@@ -463,7 +463,7 @@ public sealed class DatabaseStore
         public string PaymentType = "";
         public string Status = "";
     }
-    public SalesReportData GetSalesReport(string period, int? agentId, string paymentType, string saleStatus = "")
+    public SalesReportData GetSalesReport(string period, int? agentId, string? paymentType, string? saleStatus = "")
     {
         DateTime? dateFrom = null;
         if (period == "Last 30 days")
@@ -479,12 +479,10 @@ public sealed class DatabaseStore
             dateFrom = new DateTime(DateTime.Today.Year, 1, 1);
         }
 
-        const string salesSql = "SELECT Sale_ID,Sale_Date,Customer_ID,Agent_ID,Car_ID,Final_Price,Payment_Type,Status FROM dbo.Sale WHERE (@DateFrom IS NULL OR Sale_Date>=@DateFrom) AND (@AgentId IS NULL OR Agent_ID=@AgentId) AND (@PaymentType='' OR Payment_Type=@PaymentType) AND (@SaleStatus='' OR Status=@SaleStatus) ORDER BY Sale_Date DESC,Sale_ID DESC;";
-        string selectedPaymentType = paymentType;
-        if (paymentType == "All payment types")
-        {
-            selectedPaymentType = "";
-        }
+        const string salesSql = "SELECT Sale_ID,Sale_Date,Customer_ID,Agent_ID,Car_ID,Final_Price,Payment_Type,Status FROM dbo.Sale WHERE (@DateFrom IS NULL OR Sale_Date>=@DateFrom) AND (@AgentId IS NULL OR Agent_ID=@AgentId) AND (@PaymentType IS NULL OR Payment_Type=@PaymentType) AND (@SaleStatus IS NULL OR Status=@SaleStatus) ORDER BY Sale_Date DESC,Sale_ID DESC;";
+        string? selectedPaymentType = paymentType;
+        if (string.IsNullOrWhiteSpace(selectedPaymentType) || selectedPaymentType == "All payment types") selectedPaymentType = null;
+        if (string.IsNullOrWhiteSpace(saleStatus)) saleStatus = null;
 
         DateTime firstDayOfThisMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
         DateTime start = firstDayOfThisMonth.AddMonths(-5);
@@ -544,22 +542,18 @@ public sealed class DatabaseStore
             }
         }
 
-        Dictionary<int, decimal> openBalances = new Dictionary<int, decimal>();
+        Dictionary<int, decimal> paidAmounts = new Dictionary<int, decimal>();
         const string paymentRowsSql = "SELECT Sale_ID,Amount,Status FROM dbo.Payment;";
         using (var paymentCommand = new SqlCommand(paymentRowsSql, connection))
         {
             using var paymentReader = paymentCommand.ExecuteReader();
             while (paymentReader.Read())
             {
-                if (paymentReader.GetString(2) == "Paid")
-                {
-                    continue;
-                }
-
+                if (paymentReader.IsDBNull(2) || paymentReader.GetString(2) != "Paid") continue;
                 int saleId = paymentReader.GetInt32(0);
-                decimal oldBalance = 0;
-                openBalances.TryGetValue(saleId, out oldBalance);
-                openBalances[saleId] = oldBalance + paymentReader.GetDecimal(1);
+                decimal oldPaid = 0;
+                paidAmounts.TryGetValue(saleId, out oldPaid);
+                paidAmounts[saleId] = oldPaid + paymentReader.GetDecimal(1);
             }
         }
 
@@ -591,7 +585,9 @@ public sealed class DatabaseStore
             {
                 agentName = savedAgentName;
             }
-            openBalances.TryGetValue(sale.Id, out balance);
+            paidAmounts.TryGetValue(sale.Id, out decimal paid);
+            balance = sale.Price - paid;
+            if (balance < 0) balance = 0;
             rows.Add(new SaleRow(sale.Date, car, customerName, agentName, sale.Price, sale.PaymentType, balance, sale.Status, sale.Id, sale.CarId));
         }
 
@@ -614,7 +610,7 @@ public sealed class DatabaseStore
             }
         }
 
-        const string monthSql = "SELECT YEAR(Sale_Date),MONTH(Sale_Date),SUM(Final_Price),AVG(Final_Price) FROM dbo.Sale WHERE Status='Completed' AND Sale_Date>=@StartDate AND (@DateFrom IS NULL OR Sale_Date>=@DateFrom) AND (@AgentId IS NULL OR Agent_ID=@AgentId) AND (@PaymentType='' OR Payment_Type=@PaymentType) AND (@SaleStatus='' OR Status=@SaleStatus) GROUP BY YEAR(Sale_Date),MONTH(Sale_Date);";
+        const string monthSql = "SELECT YEAR(Sale_Date),MONTH(Sale_Date),SUM(Final_Price),AVG(Final_Price) FROM dbo.Sale WHERE Status='Completed' AND Sale_Date>=@StartDate AND (@DateFrom IS NULL OR Sale_Date>=@DateFrom) AND (@AgentId IS NULL OR Agent_ID=@AgentId) AND (@PaymentType IS NULL OR Payment_Type=@PaymentType) AND (@SaleStatus IS NULL OR Status=@SaleStatus) GROUP BY YEAR(Sale_Date),MONTH(Sale_Date);";
         using (var monthCommand = new SqlCommand(monthSql, connection))
         {
             monthCommand.Parameters.Add("@StartDate", SqlDbType.Date).Value = start;
@@ -631,7 +627,7 @@ public sealed class DatabaseStore
             }
         }
 
-        const string agentSalesSql = "SELECT u.First_Name,u.Last_Name,SUM(s.Final_Price) FROM dbo.Sale s JOIN dbo.Sales_Agent a ON a.Agent_ID=s.Agent_ID JOIN dbo.Users u ON u.User_ID=a.Agent_ID WHERE s.Status='Completed' AND (@DateFrom IS NULL OR s.Sale_Date>=@DateFrom) AND (@AgentId IS NULL OR s.Agent_ID=@AgentId) AND (@PaymentType='' OR s.Payment_Type=@PaymentType) AND (@SaleStatus='' OR s.Status=@SaleStatus) GROUP BY a.Agent_ID,u.First_Name,u.Last_Name ORDER BY SUM(s.Final_Price) DESC;";
+        const string agentSalesSql = "SELECT u.First_Name,u.Last_Name,SUM(s.Final_Price) FROM dbo.Sale s JOIN dbo.Sales_Agent a ON a.Agent_ID=s.Agent_ID JOIN dbo.Users u ON u.User_ID=a.Agent_ID WHERE s.Status='Completed' AND (@DateFrom IS NULL OR s.Sale_Date>=@DateFrom) AND (@AgentId IS NULL OR s.Agent_ID=@AgentId) AND (@PaymentType IS NULL OR s.Payment_Type=@PaymentType) AND (@SaleStatus IS NULL OR s.Status=@SaleStatus) GROUP BY a.Agent_ID,u.First_Name,u.Last_Name ORDER BY SUM(s.Final_Price) DESC;";
         using (var agentCommand = new SqlCommand(agentSalesSql, connection))
         {
             AddSalesReportFilters(agentCommand, dateFrom, agentId, selectedPaymentType, saleStatus);
@@ -643,7 +639,7 @@ public sealed class DatabaseStore
             }
         }
 
-        const string typeSql = "SELECT Payment_Type,COUNT(*) FROM dbo.Sale WHERE Status='Completed' AND (@DateFrom IS NULL OR Sale_Date>=@DateFrom) AND (@AgentId IS NULL OR Agent_ID=@AgentId) AND (@PaymentType='' OR Payment_Type=@PaymentType) AND (@SaleStatus='' OR Status=@SaleStatus) GROUP BY Payment_Type;";
+        const string typeSql = "SELECT Payment_Type,COUNT(*) FROM dbo.Sale WHERE Status='Completed' AND (@DateFrom IS NULL OR Sale_Date>=@DateFrom) AND (@AgentId IS NULL OR Agent_ID=@AgentId) AND (@PaymentType IS NULL OR Payment_Type=@PaymentType) AND (@SaleStatus IS NULL OR Status=@SaleStatus) GROUP BY Payment_Type;";
         using (var typeCommand = new SqlCommand(typeSql, connection))
         {
             AddSalesReportFilters(typeCommand, dateFrom, agentId, selectedPaymentType, saleStatus);
@@ -701,23 +697,12 @@ public sealed class DatabaseStore
         string chartData = System.Text.Json.JsonSerializer.Serialize(chart);
         return new SalesReportData(rows, completedSalesTotal, installments, collected, chartData, options);
     }
-    private static void AddSalesReportFilters(SqlCommand command, DateTime? dateFrom, int? agentId, string paymentType, string saleStatus)
+    private static void AddSalesReportFilters(SqlCommand command, DateTime? dateFrom, int? agentId, string? paymentType, string? saleStatus)
     {
-        object dateValue = DBNull.Value;
-        if (dateFrom.HasValue)
-        {
-            dateValue = dateFrom.Value;
-        }
-        command.Parameters.Add("@DateFrom", SqlDbType.Date).Value = dateValue;
-
-        object agentValue = DBNull.Value;
-        if (agentId.HasValue)
-        {
-            agentValue = agentId.Value;
-        }
-        command.Parameters.Add("@AgentId", SqlDbType.Int).Value = agentValue;
-        command.Parameters.Add("@PaymentType", SqlDbType.VarChar, 50).Value = paymentType;
-        command.Parameters.Add("@SaleStatus", SqlDbType.VarChar, 50).Value = saleStatus;
+        command.Parameters.Add("@DateFrom", SqlDbType.Date).Value = (object?)dateFrom ?? DBNull.Value;
+        command.Parameters.Add("@AgentId", SqlDbType.Int).Value = (object?)agentId ?? DBNull.Value;
+        command.Parameters.Add("@PaymentType", SqlDbType.VarChar, 50).Value = (object?)paymentType ?? DBNull.Value;
+        command.Parameters.Add("@SaleStatus", SqlDbType.VarChar, 50).Value = (object?)saleStatus ?? DBNull.Value;
     }
     public (int Id, string First, string Last, string Email, string? Phone, string Status)? GetProfile(int userId)
     {

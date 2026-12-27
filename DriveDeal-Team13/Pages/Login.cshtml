@@ -34,7 +34,7 @@
                 <p class="dd-auth-subtitle">Sign in with your active DriveDeal account.</p>
                 @if (TempData["RegistrationMessage"] is string registrationMessage)
                 {
-                    <div class="alert alert-success" role="status" data-auto-dismiss>@registrationMessage</div>
+                    <div class="alert alert-success dd-auto-dismiss" role="status">@registrationMessage</div>
                 }
                 @if (!string.IsNullOrWhiteSpace(Model.DatabaseError))
                 {

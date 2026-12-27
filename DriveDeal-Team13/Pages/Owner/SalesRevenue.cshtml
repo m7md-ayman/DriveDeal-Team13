@@ -76,7 +76,7 @@
         <div class="col-md-3">
             <label asp-for="Agent" class="form-label">Agent</label>
             <select asp-for="Agent" class="form-select">
-                <option value="All agents">All agents</option>
+                <option value="">All agents</option>
                 @foreach (var agent in Model.Agents)
                 {
                     <option value="@agent.Id">@agent.Name</option>
@@ -86,7 +86,7 @@
         <div class="col-md-3">
             <label asp-for="PaymentType" class="form-label">Payment type</label>
             <select asp-for="PaymentType" class="form-select">
-                <option>All payment types</option>
+                <option value="">All payment types</option>
                 @foreach (var type in Model.PaymentTypes)
                 {
                     <option>@type</option>
@@ -118,15 +118,18 @@
     <section class="col-lg-6">
         <div class="card h-100">
             <div class="card-header bg-white">
-                <h2 class="h5 mb-0">Cash and installments</h2>
+                <h2 class="h5 mb-0">Cash vs. installments</h2>
             </div>
             <div class="card-body">
                 <div class="chart-frame dd-doughnut-layout">
                     <div class="dd-doughnut-visual">
-                        <canvas id="paymentMixChart" role="img" aria-label="Cash and installment vehicle sales"></canvas>
-                        <div id="salesPaymentMixTotal" class="dd-doughnut-total" data-total-label="sales" aria-hidden="true"></div>
+                        <canvas id="paymentMixChart" role="img" aria-label="Completed cash and installment sales"></canvas>
+                        <div id="salesPaymentMixTotal" class="dd-doughnut-total" aria-hidden="true">@(Model.CashSales + Model.InstallmentSales)</div>
                     </div>
-                    <ul id="salesPaymentMixLegend" class="dd-doughnut-legend" aria-label="Sales by payment type"></ul>
+                    <ul class="dd-doughnut-legend" aria-label="Sales by payment type">
+                        <li><span class="dd-doughnut-legend-dot" style="background:#2563EB"></span><span>Cash</span><strong>@Model.CashSales</strong></li>
+                        <li><span class="dd-doughnut-legend-dot" style="background:#059669"></span><span>Installment</span><strong>@Model.InstallmentSales</strong></li>
+                    </ul>
                 </div>
             </div>
         </div>
@@ -197,7 +200,7 @@
                             <td>@sale.PaymentType</td>
                             <td>$@sale.Balance.ToString("N0")</td>
                             <td><span class="dd-status-dot-pill @(sale.Status == "Completed" ? "is-paid" : sale.Status == "Reserved" ? "is-upcoming" : "is-info")">@sale.Status</span></td>
-                            <td><button class="btn btn-sm btn-outline-primary" type="button" data-payments-open data-sale-id="@sale.Id">Payments</button></td>
+                            <td><a class="btn btn-sm btn-outline-primary" data-keep-scroll asp-page="/Owner/SalesRevenue" asp-route-paymentSaleId="@sale.Id" asp-route-period="@Model.Period" asp-route-agent="@Model.Agent" asp-route-paymentType="@Model.PaymentType" asp-route-status="@Model.Status">Payments</a></td>
                         </tr>
                     }
                 }
