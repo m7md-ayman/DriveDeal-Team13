@@ -1,19 +1,15 @@
-using System.Data;
 using System.Text.Json;
 using DriveDeal_Team13.Models;
-using Microsoft.Data.SqlClient;
 
 namespace DriveDeal_Team13.Pages.Owner;
 
 public sealed class DashboardModel : OwnerPageModel
 {
     private readonly DatabaseStore store;
-    private readonly string connectionString;
 
     public DashboardModel(DatabaseStore databaseStore, IConfiguration configuration) : base(configuration)
     {
         store = databaseStore;
-        connectionString = configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not configured.");
     }
 
     public string ChartData { get; private set; } = "{}";
@@ -39,6 +35,7 @@ public sealed class DashboardModel : OwnerPageModel
         {
             DashboardData data = store.GetDashboard();
             ChartData = data.ChartData;
+            Collected = data.Collected;
             RecentSales = data.RecentSales;
             StaffCount = data.StaffCount;
             Revenue = data.Revenue;
@@ -63,12 +60,6 @@ public sealed class DashboardModel : OwnerPageModel
 
     private void LoadBottomCharts()
     {
-        using var connection = new SqlConnection(connectionString);
-        connection.Open();
-        using (var command = new SqlCommand("SELECT COALESCE(SUM(Amount),0) FROM dbo.Payment WHERE Status='Paid';", connection))
-        {
-            Collected = Convert.ToDecimal(command.ExecuteScalar());
-        }
         decimal total = Collected + Outstanding;
         if (total > 0) CollectionRate = Collected * 100 / total;
         else CollectionRate = 0;
