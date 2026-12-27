@@ -3,9 +3,13 @@
 @{
     ViewData["Title"] = "Overview";
     ViewData["OwnerName"] = Model.OwnerName;
+    using var chartValues = System.Text.Json.JsonDocument.Parse(Model.ChartData);
+    var chartData = chartValues.RootElement;
+    var cashSales = chartData.TryGetProperty("cashSales", out var cashValue) ? cashValue.GetInt32() : 0;
+    var installmentSales = chartData.TryGetProperty("installmentSales", out var installmentValue) ? installmentValue.GetInt32() : 0;
 }
 
-<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+<div class="dd-page-heading d-flex flex-wrap justify-content-between align-items-end gap-3">
     <div>
         <h1 class="h2">Overview</h1>
         <p class="text-secondary mb-0">Sales, stock, and staff activity from the showroom database.</p>
@@ -20,54 +24,59 @@
 
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl">
-        <div class="card h-100">
+        <div class="card h-100 dd-kpi-card">
             <div class="card-body">
-                <div class="text-secondary small">Total revenue</div>
-                <div class="fs-3 fw-semibold">$@Model.Revenue.ToString("N0")</div>
-                <small class="text-secondary">Final sale value on record</small>
+                <span class="dd-kpi-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 8V5H5a2 2 0 0 0 0 4h15v11H5a2 2 0 0 1-2-2V7m17 5h-5v5h5" /></svg></span>
+                <div class="text-secondary small mt-2">Total revenue</div>
+                <div class="dd-kpi-value">$@Model.Revenue.ToString("N0")</div>
+                <small class="text-secondary">Completed sale value</small>
             </div>
         </div>
     </div>
     <div class="col-sm-6 col-xl">
-        <div class="card h-100">
+        <div class="card h-100 dd-kpi-card">
             <div class="card-body">
-                <div class="text-secondary small">Cars sold</div>
-                <div class="fs-3 fw-semibold">@Model.CarsSold</div>
+                <span class="dd-kpi-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg></span>
+                <div class="text-secondary small mt-2">Cars sold</div>
+                <div class="dd-kpi-value">@Model.CarsSold</div>
                 <small class="text-secondary">Completed sales</small>
             </div>
         </div>
     </div>
     <div class="col-sm-6 col-xl">
-        <div class="card h-100">
+        <div class="card h-100 dd-kpi-card">
             <div class="card-body">
-                <div class="text-secondary small">Reservations</div>
-                <div class="fs-3 fw-semibold">@Model.Reservations</div>
+                <span class="dd-kpi-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v15H4zm0 5h16M8 3v6m8-6v6" /></svg></span>
+                <div class="text-secondary small mt-2">Reservations</div>
+                <div class="dd-kpi-value">@Model.Reservations</div>
                 <small class="text-secondary">@Model.ExpiringReservations expire in seven days</small>
             </div>
         </div>
     </div>
     <div class="col-sm-6 col-xl">
-        <div class="card h-100">
+        <div class="card h-100 dd-kpi-card">
             <div class="card-body">
-                <div class="text-secondary small">Outstanding</div>
-                <div class="fs-3 fw-semibold">$@Model.Outstanding.ToString("N0")</div>
-                <small class="text-secondary">Payments not marked paid</small>
+                <span class="dd-kpi-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Zm-10-5v5l3 2" /></svg></span>
+                <div class="text-secondary small mt-2">Outstanding</div>
+                <div class="dd-kpi-value">$@Model.Outstanding.ToString("N0")</div>
+                <small class="text-secondary">Unpaid and overdue payments</small>
             </div>
         </div>
     </div>
     <div class="col-sm-6 col-xl">
-        <div class="card h-100">
+        <div class="card h-100 dd-kpi-card">
             <div class="card-body">
-                <div class="text-secondary small">Active staff</div>
-                <div class="fs-3 fw-semibold">@Model.StaffCount</div>
-                <small class="text-secondary">Administrators and sales agents</small>
+                <span class="dd-kpi-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2" /></svg></span>
+                <div class="text-secondary small mt-2">Active staff</div>
+                <div class="dd-kpi-value">@Model.StaffCount</div>
+                <small class="text-secondary">Admins and sales agents</small>
             </div>
         </div>
     </div>
 </div>
 
 <div class="row g-4 mb-4">
-    <section class="col-12">
+    <section class="col-lg-6">
         <div class="card">
             <div class="card-header bg-white d-flex justify-content-between">
                 <h2 class="h5 mb-0">Revenue by month</h2>
@@ -83,9 +92,29 @@
 
     <section class="col-lg-6">
         <div class="card h-100">
+            <div class="card-header bg-white">
+                <h2 class="h5 mb-0">Cash vs. installments</h2>
+            </div>
+            <div class="card-body">
+                <div class="chart-frame dd-doughnut-layout">
+                    <div class="dd-doughnut-visual">
+                        <canvas id="paymentMixChart" role="img" aria-label="Completed cash and installment sales"></canvas>
+                        <div id="dashboardPaymentMixTotal" class="dd-doughnut-total" aria-hidden="true">@(cashSales + installmentSales)</div>
+                    </div>
+                    <ul class="dd-doughnut-legend" aria-label="Sales by payment type">
+                        <li><span class="dd-doughnut-legend-dot" style="background:#2563EB"></span><span>Cash</span><strong>@cashSales</strong></li>
+                        <li><span class="dd-doughnut-legend-dot" style="background:#059669"></span><span>Installment</span><strong>@installmentSales</strong></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="col-lg-6">
+        <div class="card h-100">
             <div class="card-header bg-white d-flex justify-content-between">
                 <h2 class="h5 mb-0">Sales by agent</h2>
-                <a asp-page="/Owner/Records" asp-route-entity="Sales agents">Team list</a>
+                <a class="dd-card-link" asp-page="/Owner/Records" asp-route-entity="Sales agents">Team list<svg class="dd-card-link-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></a>
             </div>
             <div class="card-body">
                 <div class="chart-frame chart-short">
@@ -97,100 +126,85 @@
 
     <section class="col-lg-6">
         <div class="card h-100">
-            <div class="card-header bg-white d-flex justify-content-between">
+            <div class="card-header bg-white">
                 <h2 class="h5 mb-0">Vehicle status</h2>
-                <span class="text-secondary small">@Model.InventoryCount vehicles</span>
             </div>
             <div class="card-body">
-                <div class="chart-frame chart-short">
-                    <canvas id="inventoryChart" role="img" aria-label="Vehicles by current status"></canvas>
+                <div class="chart-frame dd-doughnut-layout">
+                    <div class="dd-doughnut-visual">
+                        <canvas id="inventoryChart" role="img" aria-label="Vehicles by current status"></canvas>
+                        <div class="dd-doughnut-total" aria-hidden="true">@Model.InventoryCount</div>
+                    </div>
+                    <ul class="dd-doughnut-legend" aria-label="Vehicles by status">
+                        <li><span class="dd-doughnut-legend-dot dd-legend-available"></span><span>Available</span><strong>@Model.Inventory.GetValueOrDefault("Available")</strong></li>
+                        <li><span class="dd-doughnut-legend-dot dd-legend-reserved"></span><span>Reserved</span><strong>@Model.Inventory.GetValueOrDefault("Reserved")</strong></li>
+                        <li><span class="dd-doughnut-legend-dot dd-legend-sold"></span><span>Sold</span><strong>@Model.Inventory.GetValueOrDefault("Sold")</strong></li>
+                    </ul>
                 </div>
-                <div class="small text-secondary">
-                    Available: @Model.Inventory.GetValueOrDefault("Available") ·
-                    Reserved: @Model.Inventory.GetValueOrDefault("Reserved") ·
-                    Sold: @Model.Inventory.GetValueOrDefault("Sold")
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <section class="col-lg-6">
-        <div class="card h-100">
-            <div class="card-header bg-white">
-                <h2 class="h5 mb-0">Collected and outstanding</h2>
-            </div>
-            <div class="card-body">
-                <div class="chart-frame chart-short">
-                    <canvas id="paymentsChart" role="img" aria-label="Collected and outstanding payments by month"></canvas>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <section class="col-lg-6">
-        <div class="card h-100">
-            <div class="card-header bg-white">
-                <h2 class="h5 mb-0">Needs a look</h2>
-            </div>
-            <div class="list-group list-group-flush">
-                <div class="list-group-item d-flex justify-content-between">
-                    <span>@Model.SuspendedStaff suspended staff accounts</span>
-                </div>
-                <a class="list-group-item list-group-item-action d-flex justify-content-between" asp-page="/Owner/SalesRevenue">
-                    <span>@Model.OverduePayments overdue payments</span>
-                    <span>→</span>
-                </a>
-                <a class="list-group-item list-group-item-action d-flex justify-content-between" asp-page="/Owner/SalesRevenue">
-                    <span>@Model.ExpiringReservations reservations expire in seven days</span>
-                    <span>→</span>
-                </a>
             </div>
         </div>
     </section>
 </div>
 
-<section class="card">
-    <div class="card-header bg-white d-flex justify-content-between">
-        <h2 class="h5 mb-0">Recent sales</h2>
-        <a asp-page="/Owner/SalesRevenue">Full ledger</a>
+<section class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-white"><h2 class="h5 mb-0">Collected vs. Outstanding</h2></div>
+            <div class="card-body d-flex align-items-center">
+                <div class="chart-frame dd-doughnut-layout w-100">
+                    <div class="dd-doughnut-visual">
+                        <canvas id="collectedOutstandingChart" role="img" aria-label="Collected and outstanding payment amounts"></canvas>
+                        <div id="collectedOutstandingTotal" class="dd-doughnut-total" aria-hidden="true">$@((Model.Collected + Model.Outstanding).ToString("N0"))</div>
+                    </div>
+                    <ul class="dd-doughnut-legend" aria-label="Collected and outstanding amounts">
+                        <li><span class="dd-doughnut-legend-dot" style="background:#059669"></span><span>Collected</span><strong>$@Model.Collected.ToString("N0")</strong></li>
+                        <li><span class="dd-doughnut-legend-dot" style="background:#D97706"></span><span>Outstanding</span><strong>$@Model.Outstanding.ToString("N0")</strong></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
     </div>
-    <div class="table-responsive">
-        <table class="table table-striped align-middle mb-0">
-            <thead>
-                <tr>
-                    <th>Date</th>
-                    <th>Vehicle</th>
-                    <th>Customer</th>
-                    <th>Sales agent</th>
-                    <th>Final price</th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (Model.RecentSales.Count == 0)
-                {
-                    <tr>
-                        <td colspan="5" class="text-center text-secondary py-4">No sales are recorded yet.</td>
-                    </tr>
-                }
-                else
-                {
-                    @foreach (var sale in Model.RecentSales)
-                    {
-                        <tr>
-                            <td>@sale.Date</td>
-                            <td>@sale.Car</td>
-                            <td>@sale.Customer</td>
-                            <td>@sale.Agent</td>
-                            <td>$@sale.Price.ToString("N0")</td>
-                        </tr>
-                    }
-                }
-            </tbody>
-        </table>
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-white"><h2 class="h5 mb-0">Needs a look</h2></div>
+            <div class="list-group list-group-flush">
+                <div class="list-group-item d-flex justify-content-between"><span>@Model.SuspendedStaff suspended staff accounts</span></div>
+                <a class="list-group-item list-group-item-action d-flex justify-content-between" asp-page="/Owner/SalesRevenue"><span>@Model.OverduePayments overdue payments</span><span>→</span></a>
+                <a class="list-group-item list-group-item-action d-flex justify-content-between" asp-page="/Owner/SalesRevenue"><span>@Model.ExpiringReservations reservations expire in seven days</span><span>→</span></a>
+            </div>
+        </div>
     </div>
 </section>
-
+<section class="card">
+    <div class="card-header bg-white d-flex justify-content-between"><h2 class="h5 mb-0">Recent sales</h2><a class="dd-card-link" asp-page="/Owner/SalesRevenue">Full ledger<svg class="dd-card-link-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></a></div>
+    <div class="table-responsive"><table class="table align-middle mb-0 dd-record-table">
+        <thead><tr><th>Vehicle / customer</th><th>Date</th><th>Payment type</th><th>Final price</th><th>Paid / balance</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>
+        @if (Model.RecentSales.Count == 0)
+        {
+            <tr><td colspan="7" class="text-center text-secondary py-4">No sales are recorded yet.</td></tr>
+        }
+        else
+        {
+            @foreach (var sale in Model.RecentSales)
+            {
+                var paymentSale = Model.PaymentDrawerSales.FirstOrDefault(item => item.SaleId == sale.Id);
+                var carLabel = paymentSale == null ? sale.Car : paymentSale.CarLabel;
+                var statusClass = sale.Status == "Completed" ? "is-paid" : sale.Status == "Reserved" ? "is-upcoming" : "is-info";
+                <tr>
+                    <td><strong>@carLabel</strong><small class="d-block text-secondary">@sale.Customer</small></td>
+                    <td>@sale.DateValue.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)</td><td>@sale.PaymentType</td><td>$@sale.Price.ToString("N0")</td>
+                    <td><strong>$@((paymentSale == null ? 0 : paymentSale.Paid).ToString("N0")) paid</strong><small class="d-block text-secondary">$@((paymentSale == null ? 0 : paymentSale.Remaining).ToString("N0")) balance</small></td>
+                    <td><span class="dd-status-dot-pill @statusClass">@sale.Status</span></td><td><a class="btn btn-sm btn-outline-primary" data-keep-scroll asp-page="/Owner/Dashboard" asp-route-paymentSaleId="@sale.Id">Payments</a></td>
+                </tr>
+            }
+        }
+        </tbody>
+    </table></div>
+</section>
+@await Html.PartialAsync("_PaymentsDrawer", Model.PaymentDrawerSales)
 <script id="dashboard-data" type="application/json">@Html.Raw(Model.ChartData)</script>
+<script id="dashboard-extra-data" type="application/json">@Html.Raw(Model.BottomChartData)</script>
 
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>

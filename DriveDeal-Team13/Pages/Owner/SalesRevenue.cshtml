@@ -5,12 +5,12 @@
     ViewData["OwnerName"] = Model.OwnerName;
 }
 
-<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+<div class="dd-page-heading d-flex flex-wrap justify-content-between align-items-end gap-3">
     <div>
         <h1 class="h2">Sales &amp; revenue</h1>
         <p class="text-secondary mb-0">Read the sales ledger by date, agent, or payment type.</p>
     </div>
-    <a class="btn btn-outline-primary" asp-page-handler="Export">Download CSV</a>
+    <a class="btn btn-outline-primary d-inline-flex align-items-center gap-2" asp-page-handler="Export"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5" /></svg>Download CSV</a>
 </div>
 
 @if (Model.DatabaseError is not null)
@@ -25,44 +25,44 @@
 
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-3">
-        <div class="card">
+        <div class="card dd-kpi-card">
             <div class="card-body">
                 <div class="text-secondary small">Sales in view</div>
-                <strong class="fs-3">@Model.Sales.Count</strong>
+                <strong class="dd-kpi-value">@Model.Sales.Count</strong>
                 <div class="small text-secondary">Transactions matching these filters</div>
             </div>
         </div>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="card">
+        <div class="card dd-kpi-card">
             <div class="card-body">
                 <div class="text-secondary small">Revenue in view</div>
-                <strong class="fs-3">$@Model.Total.ToString("N0")</strong>
+                <strong class="dd-kpi-value">$@Model.Total.ToString("N0")</strong>
                 <div class="small text-secondary">Completed sale value</div>
             </div>
         </div>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="card">
+        <div class="card dd-kpi-card">
             <div class="card-body">
                 <div class="text-secondary small">Installment sales</div>
-                <strong class="fs-3">@Model.InstallmentSales</strong>
+                <strong class="dd-kpi-value">@Model.InstallmentSales</strong>
                 <div class="small text-secondary">Completed sales in the current view</div>
             </div>
         </div>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="card">
+        <div class="card dd-kpi-card">
             <div class="card-body">
                 <div class="text-secondary small">Collected this month</div>
-                <strong class="fs-3">$@Model.CollectedThisMonth.ToString("N0")</strong>
+                <strong class="dd-kpi-value">$@Model.CollectedThisMonth.ToString("N0")</strong>
                 <div class="small text-secondary">Payments marked paid this month</div>
             </div>
         </div>
     </div>
 </div>
 
-<form method="get" class="card card-body mb-4">
+<form method="get" class="card card-body mb-4 dd-filter-panel">
     <div class="row g-3 align-items-end">
         <div class="col-md-3">
             <label asp-for="Period" class="form-label">Period</label>
@@ -76,7 +76,7 @@
         <div class="col-md-3">
             <label asp-for="Agent" class="form-label">Agent</label>
             <select asp-for="Agent" class="form-select">
-                <option value="All agents">All agents</option>
+                <option value="">All agents</option>
                 @foreach (var agent in Model.Agents)
                 {
                     <option value="@agent.Id">@agent.Name</option>
@@ -86,15 +86,18 @@
         <div class="col-md-3">
             <label asp-for="PaymentType" class="form-label">Payment type</label>
             <select asp-for="PaymentType" class="form-select">
-                <option>All payment types</option>
+                <option value="">All payment types</option>
                 @foreach (var type in Model.PaymentTypes)
                 {
                     <option>@type</option>
                 }
             </select>
         </div>
-        <div class="col-md-3">
-            <button class="btn btn-primary" type="submit">Apply filters</button>
+                <div class="col-md-3">
+            <label asp-for="Status" class="form-label">Status</label>
+            <select asp-for="Status" class="form-select"><option value="">All statuses</option>@foreach (var saleStatus in Model.SaleStatuses) { <option value="@saleStatus.Value">@saleStatus.Label</option> }</select>
+        </div><div class="col-md-3">
+            <button class="btn btn-primary d-inline-flex align-items-center gap-2" type="submit"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 21l-4-4M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" /></svg>Apply filters</button>
         </div>
     </div>
 </form>
@@ -115,11 +118,18 @@
     <section class="col-lg-6">
         <div class="card h-100">
             <div class="card-header bg-white">
-                <h2 class="h5 mb-0">Cash and installments</h2>
+                <h2 class="h5 mb-0">Cash vs. installments</h2>
             </div>
             <div class="card-body">
-                <div class="chart-frame chart-short">
-                    <canvas id="paymentMixChart" role="img" aria-label="Cash and installment vehicle sales"></canvas>
+                <div class="chart-frame dd-doughnut-layout">
+                    <div class="dd-doughnut-visual">
+                        <canvas id="paymentMixChart" role="img" aria-label="Completed cash and installment sales"></canvas>
+                        <div id="salesPaymentMixTotal" class="dd-doughnut-total" aria-hidden="true">@(Model.CashSales + Model.InstallmentSales)</div>
+                    </div>
+                    <ul class="dd-doughnut-legend" aria-label="Sales by payment type">
+                        <li><span class="dd-doughnut-legend-dot" style="background:#2563EB"></span><span>Cash</span><strong>@Model.CashSales</strong></li>
+                        <li><span class="dd-doughnut-legend-dot" style="background:#059669"></span><span>Installment</span><strong>@Model.InstallmentSales</strong></li>
+                    </ul>
                 </div>
             </div>
         </div>
@@ -167,13 +177,14 @@
                     <th>Payment</th>
                     <th>Balance</th>
                     <th>Status</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
                 @if (Model.Sales.Count == 0)
                 {
                     <tr>
-                        <td colspan="8" class="text-center text-secondary py-4">No transactions match those filters.</td>
+                        <td colspan="9" class="text-center text-secondary py-4">No transactions match those filters.</td>
                     </tr>
                 }
                 else
@@ -188,9 +199,8 @@
                             <td>$@sale.Price.ToString("N0")</td>
                             <td>@sale.PaymentType</td>
                             <td>$@sale.Balance.ToString("N0")</td>
-                            <td>
-                                <span class="badge @(sale.Status == "Completed" ? "text-bg-success" : "text-bg-secondary")">@sale.Status</span>
-                            </td>
+                            <td><span class="dd-status-dot-pill @(sale.Status == "Completed" ? "is-paid" : sale.Status == "Reserved" ? "is-upcoming" : "is-info")">@sale.Status</span></td>
+                            <td><a class="btn btn-sm btn-outline-primary" data-keep-scroll asp-page="/Owner/SalesRevenue" asp-route-paymentSaleId="@sale.Id" asp-route-period="@Model.Period" asp-route-agent="@Model.Agent" asp-route-paymentType="@Model.PaymentType" asp-route-status="@Model.Status">Payments</a></td>
                         </tr>
                     }
                 }
@@ -199,6 +209,7 @@
     </div>
 </section>
 
+@await Html.PartialAsync("_PaymentsDrawer", Model.PaymentDrawerSales)
 <script id="sales-data" type="application/json">@Html.Raw(Model.ChartData)</script>
 
 @section Scripts {

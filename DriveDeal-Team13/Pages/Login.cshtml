@@ -1,9 +1,76 @@
-﻿@page "/Login"
+@page "/Login"
 @model DriveDeal_Team13.Pages.LoginModel
-@{ ViewData["Title"] = "Log in"; ViewData["IsAuthPage"] = true; }
-<div class="row min-vh-100 align-items-center justify-content-center g-0"><section class="col-lg-5 bg-dark text-light p-4 p-lg-5 align-self-stretch d-flex flex-column justify-content-between"><a class="navbar-brand text-light fw-semibold" asp-page="/Login">DriveDeal <span class="d-block small text-secondary fw-normal">USED CAR SHOWROOM</span></a><div class="my-5"><p class="text-uppercase small text-secondary">Owner access</p><h1 class="display-5">The showroom ledger.</h1><p class="text-light-emphasis">Owner access for staff, stock, and the sales book.</p><div class="border-top mt-4 pt-3"><span class="me-4"><strong>@Model.CarsSold</strong> completed cars</span><span><strong>$@Model.Revenue.ToString("N0")</strong> completed sale value</span><p class="small text-secondary mt-2">Figures are read from the Test database.</p></div></div><small class="text-secondary">DriveDeal Â· Owner workspace</small></section><section class="col-lg-5 p-4 p-lg-5"><div class="mx-auto" style="max-width: 440px"><p class="text-uppercase small text-secondary">Owner sign-in</p><h2 class="h3 mb-2">Sign in</h2><p class="text-secondary">Use an active account to open the workspace.</p>
-@if (TempData["RegistrationMessage"] is string registrationMessage) { <div class="alert alert-success" role="status">@registrationMessage</div> }
-@if (!string.IsNullOrWhiteSpace(Model.DatabaseError)) { <div class="alert alert-danger" role="alert">@Model.DatabaseError</div> }
-@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage)) { <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div> }
-<form method="post"><div asp-validation-summary="ModelOnly" class="text-danger small"></div><div class="mb-3"><label asp-for="Username" class="form-label">Username</label><input asp-for="Username" class="form-control" autocomplete="username" /><span asp-validation-for="Username" class="text-danger small"></span></div><div class="mb-3"><label asp-for="Password" class="form-label">Password</label><input asp-for="Password" class="form-control" autocomplete="current-password" /><span asp-validation-for="Password" class="text-danger small"></span></div><button class="btn btn-primary w-100" type="submit">Log in</button></form><p class="mt-4">New customer? <a asp-page="/SignUp">Create an account</a></p><p class="mt-2">Guest? <a asp-page="/Guest/BrowseCars">Browse cars without signing in</a></p><p class="mt-1 small text-secondary">After browsing, you can <a asp-page="/Guest/Inquiry">send an inquiry</a> about a car.</p></div><p class="small text-secondary text-center mt-5">Account data is stored in Test.</p></section></div>
+@{
+    ViewData["Title"] = "Log in";
+    ViewData["IsAuthPage"] = true;
+}
 
+<div class="row dd-auth-frame dd-auth-page align-items-stretch justify-content-center g-0">
+    <section class="col-lg-5 dd-auth-visual" aria-label="DriveDeal showroom">
+        <img class="dd-auth-photo" src="~/images/showroom.webp" alt="Cars inside the DriveDeal showroom" />
+        <div class="dd-auth-visual-inner">
+            <a class="dd-auth-brand" asp-page="/Login">
+                <span class="dd-auth-brand-mark" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg></span>
+                <span>Drive<em>Deal</em></span>
+            </a>
+            <div class="dd-auth-copy">
+                <div class="dd-auth-kicker">Showroom office</div>
+                <h1>The work behind every good drive.</h1>
+                <p>Review the showroom, keep the records in order, and follow each sale through.</p>
+                <div class="dd-auth-proof">
+                    <div><strong>@Model.CarsSold</strong><span>completed cars</span></div>
+                    <div><strong>$@Model.Revenue.ToString("N0")</strong><span>completed sale value</span></div>
+                </div>
+            </div>
+            <span class="small text-light-emphasis">DriveDeal · Showroom office</span>
+        </div>
+    </section>
+
+    <section class="col-lg-7 dd-auth-form-panel">
+        <div class="card dd-auth-card">
+            <div class="card-body">
+                <p class="dd-auth-kicker text-primary mb-2">Owner and staff access</p>
+                <h2 class="dd-auth-title">Welcome back.</h2>
+                <p class="dd-auth-subtitle">Sign in with your active DriveDeal account.</p>
+                @if (TempData["RegistrationMessage"] is string registrationMessage)
+                {
+                    <div class="alert alert-success dd-auto-dismiss" role="status">@registrationMessage</div>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.DatabaseError))
+                {
+                    <div class="alert alert-danger" role="alert">@Model.DatabaseError</div>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+                {
+                    <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>
+                }
+                <form method="post" class="dd-auth-form">
+                    <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
+                    <div class="mb-3">
+                        <label asp-for="Username" class="form-label">Username</label>
+                        <input asp-for="Username" class="form-control" autocomplete="username" />
+                        <span asp-validation-for="Username" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="Password" class="form-label">Password</label>
+                        <div class="input-group">
+                            <input asp-for="Password" class="form-control" autocomplete="current-password" />
+                            <button class="btn btn-outline-secondary dd-password-toggle" type="button" data-password-toggle aria-controls="Password" aria-label="Show password" aria-pressed="false">
+                                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z" /><circle cx="12" cy="12" r="3" /></svg>
+                            </button>
+                        </div>
+                        <span asp-validation-for="Password" class="text-danger small"></span>
+                    </div>
+                    <button class="btn btn-primary w-100" type="submit">Log in</button>
+                </form>
+                <p class="dd-auth-link-row">New customer? <a asp-page="/SignUp">Create an account</a></p>
+                <p class="dd-auth-footnote mb-0"><a asp-page="/Guest/BrowseCars">Browse the available cars</a> before you create an account.</p>
+            </div>
+        </div>
+    </section>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/owner-auth.js" asp-append-version="true" defer></script>
+}

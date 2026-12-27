@@ -1,5 +1,6 @@
 @{
     var authPage = (ViewData["IsAuthPage"] as bool?) ?? false;
+    var compactAuthLayout = (ViewData["CompactAuthLayout"] as bool?) ?? false;
     var displayName = Context.Session.GetString("UserName") ?? "Guest";
     var accountRole = Context.Session.GetString("UserRole") ?? "Guest";
     var initials = string.Concat(displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(part => part[0])).ToUpperInvariant();
@@ -12,11 +13,16 @@
     <title>@ViewData["Title"] · DriveDeal</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    @if (authPage)
+    {
+        <link rel="icon" type="image/png" href="~/images/favicon.png" asp-append-version="true" />
+        <link rel="stylesheet" href="~/css/owner-auth.css" asp-append-version="true" />
+    }
 </head>
 <body>
 @if (authPage)
 {
-    <main class="container-fluid min-vh-100 py-4 py-lg-5">@RenderBody()</main>
+    <main class="container-fluid @(compactAuthLayout ? "dd-signup-shell" : "min-vh-100 py-4 py-lg-5")">@RenderBody()</main>
 }
 else
 {

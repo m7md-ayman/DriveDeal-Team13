@@ -11,7 +11,7 @@ public sealed class SalesRevenueModel : OwnerPageModel
     private readonly ILogger<SalesRevenueModel> logger;
     private readonly IWebHostEnvironment environment;
 
-    public SalesRevenueModel(DatabaseStore databaseStore, ILogger<SalesRevenueModel> log, IWebHostEnvironment webEnvironment)
+    public SalesRevenueModel(DatabaseStore databaseStore, ILogger<SalesRevenueModel> log, IWebHostEnvironment webEnvironment, IConfiguration configuration) : base(configuration)
     {
         store = databaseStore;
         logger = log;
@@ -25,27 +25,24 @@ public sealed class SalesRevenueModel : OwnerPageModel
     public string Agent { get; set; } = "All agents";
 
     [BindProperty(SupportsGet = true)]
+    public string Status { get; set; } = "";
+
+    [BindProperty(SupportsGet = true)]
     public string PaymentType { get; set; } = "All payment types";
+
+    [BindProperty(SupportsGet = true)]
+    public int? PaymentSaleId { get; set; }
 
     public string ChartData { get; private set; } = "{}";
     public IReadOnlyList<SaleRow> Sales { get; private set; } = new List<SaleRow>();
+    public List<OwnerPaymentSale> PaymentDrawerSales { get; private set; } = new List<OwnerPaymentSale>();
     public IReadOnlyList<AgentOption> Agents { get; private set; } = new List<AgentOption>();
+    public IReadOnlyList<RecordOption> SaleStatuses { get; private set; } = new List<RecordOption>();
     public int InstallmentSales { get; private set; }
     public decimal CollectedThisMonth { get; private set; }
 
-    public decimal Total
-    {
-        get
-        {
-            decimal total = 0;
-            foreach (SaleRow sale in Sales)
-            {
-                total += sale.Price;
-            }
-
-            return total;
-        }
-    }
+    public decimal Total { get; private set; }
+    public int CashSales { get; private set; }
 
     public IReadOnlyList<string> PaymentTypes { get; } = new List<string> { "Cash", "Installment" };
     public string? DebugException { get; private set; }
@@ -59,7 +56,7 @@ public sealed class SalesRevenueModel : OwnerPageModel
     {
         try
         {
-            SalesReportData data = store.GetSalesReport(Period, ParseAgent(), PaymentType);
+            SalesReportData data = store.GetSalesReport(Period, ParseAgent(), PaymentType, Status);
             var csv = new StringBuilder("Date,Vehicle,Customer,Agent,Final price,Payment type,Remaining balance,Status\r\n");
             foreach (SaleRow row in data.Sales)
             {
@@ -105,6 +102,11 @@ public sealed class SalesRevenueModel : OwnerPageModel
             Period = "All periods";
         }
 
+        SaleStatuses = store.GetRecordOptions("SaleStatus");
+        bool validStatus = string.IsNullOrWhiteSpace(Status);
+        foreach (RecordOption option in SaleStatuses) if (option.Value == Status) validStatus = true;
+        if (!validStatus) Status = "";
+
         bool validPaymentType = PaymentType == "All payment types" || PaymentType == "Cash" || PaymentType == "Installment";
         if (!validPaymentType)
         {
@@ -113,8 +115,17 @@ public sealed class SalesRevenueModel : OwnerPageModel
 
         try
         {
-            SalesReportData data = store.GetSalesReport(Period, ParseAgent(), PaymentType);
+            SalesReportData data = store.GetSalesReport(Period, ParseAgent(), PaymentType, Status);
             Sales = data.Sales;
+            Total = data.Total;
+            CashSales = 0;
+            foreach (SaleRow sale in Sales)
+            {
+                if (sale.Status == "Completed" && sale.PaymentType == "Cash") CashSales++;
+            }
+            List<int> saleIds = new List<int>();
+            foreach (SaleRow sale in Sales) saleIds.Add(sale.Id);
+            PaymentDrawerSales = LoadPaymentDrawerData(saleIds);
             Agents = data.Agents;
             InstallmentSales = data.InstallmentSales;
             CollectedThisMonth = data.CollectedThisMonth;
