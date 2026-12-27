@@ -24,10 +24,8 @@ public sealed record AccountRecord(int UserId, string Username, string FirstName
 }
 public sealed record DashboardData(decimal Revenue, int CarsSold, int Reservations, decimal Outstanding, int StaffCount,
     string ChartData, IReadOnlyList<SaleRow> RecentSales, int SuspendedStaff, int OverduePayments, int ExpiringReservations,
-    int InventoryCount, IReadOnlyDictionary<string, int> Inventory)
-{
-    public decimal Collected { get; set; }
-}
+    int InventoryCount, IReadOnlyDictionary<string, int> Inventory, decimal Collected, decimal CollectionRate,
+    string BottomChartData);
 public sealed record SalesReportData(IReadOnlyList<SaleRow> Sales, decimal Total, int InstallmentSales,
     decimal CollectedThisMonth, string ChartData, IReadOnlyList<AgentOption> Agents);
 public sealed record LoginSummary(int CarsSold, decimal Revenue);
@@ -264,10 +262,7 @@ public sealed class DatabaseStore
         sold = GetInt(connection, "SELECT COUNT(*) FROM dbo.Sale WHERE Status='Completed';");
         reservations = GetInt(connection, "SELECT COUNT(*) FROM dbo.Sale WHERE Status='Reserved';");
         due = GetDecimal(connection, "SELECT COALESCE(SUM(Amount),0) FROM dbo.Payment WHERE Status IN ('Upcoming','Overdue');");
-        using (var collectedCommand = new SqlCommand("SELECT COALESCE(SUM(Amount),0) FROM dbo.Payment WHERE Status='Paid';", connection))
-        {
-            collectedTotal = Convert.ToDecimal(collectedCommand.ExecuteScalar(), CultureInfo.InvariantCulture);
-        }
+        collectedTotal = GetDecimal(connection, "SELECT COALESCE(SUM(Amount),0) FROM dbo.Payment WHERE Status='Paid';");
         overdue = GetInt(connection, "SELECT COUNT(*) FROM dbo.Payment WHERE Status='Overdue';");
         inventoryCount = GetInt(connection, "SELECT COUNT(*) FROM dbo.Car;");
 
@@ -458,10 +453,11 @@ public sealed class DatabaseStore
             installmentSales = installmentSales
         };
         string chartData = System.Text.Json.JsonSerializer.Serialize(chart);
-        return new DashboardData(total, sold, reservations, due, staff, chartData, recent, suspended, overdue, expiring, inventoryCount, inventory)
-        {
-            Collected = collectedTotal
-        };
+        decimal bottomTotal = collectedTotal + due;
+        decimal collectionRate = bottomTotal > 0 ? collectedTotal * 100 / bottomTotal : 0;
+        string bottomChartData = System.Text.Json.JsonSerializer.Serialize(new { collected = collectedTotal, outstanding = due });
+        return new DashboardData(total, sold, reservations, due, staff, chartData, recent, suspended, overdue, expiring, inventoryCount, inventory,
+            collectedTotal, collectionRate, bottomChartData);
     }
 
     private sealed class ReportSale

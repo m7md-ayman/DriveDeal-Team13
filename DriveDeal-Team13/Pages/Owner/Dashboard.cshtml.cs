@@ -36,6 +36,8 @@ public sealed class DashboardModel : OwnerPageModel
             DashboardData data = store.GetDashboard();
             ChartData = data.ChartData;
             Collected = data.Collected;
+            CollectionRate = data.CollectionRate;
+            BottomChartData = data.BottomChartData;
             RecentSales = data.RecentSales;
             StaffCount = data.StaffCount;
             Revenue = data.Revenue;
@@ -50,19 +52,10 @@ public sealed class DashboardModel : OwnerPageModel
             List<int> saleIds = new List<int>();
             foreach (SaleRow sale in RecentSales) saleIds.Add(sale.Id);
             PaymentDrawerSales = LoadPaymentDrawerData(saleIds);
-            LoadBottomCharts();
         }
         catch
         {
             SetDatabaseError();
         }
-    }
-
-    private void LoadBottomCharts()
-    {
-        decimal total = Collected + Outstanding;
-        if (total > 0) CollectionRate = Collected * 100 / total;
-        else CollectionRate = 0;
-        BottomChartData = JsonSerializer.Serialize(new { collected = Collected, outstanding = Outstanding });
     }
 }
